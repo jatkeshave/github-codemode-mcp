@@ -1,0 +1,147 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, Typecheck, Test, Build & MCP Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Verify no secret env files are tracked
+        run: |
+          tracked_secrets=$(git ls-files | grep -E '(^|/)\.env(\.[^/]+)?$|(^|/)\.dev\.vars$|(^|/)\.npmrc$' | grep -vE '(^|/)\.env\.example$' || true)
+          if [ -n "$tracked_secrets" ]; then
+            echo "ERROR: Tracked secret file(s) detected: $tracked_secrets" >&2
+            exit 1
+          fi
+
+      - name: Check AGENTS.md structure and ASD-STE100 rules
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+
+          agents_path = pathlib.Path("AGENTS.md")
+          if not agents_path.exists():
+              sys.exit("AGENTS.md is missing")
+
+          agents_text = agents_path.read_text(encoding="utf-8")
+          if not any(line.startswith("# ") for line in agents_text.splitlines()):
+              sys.exit("AGENTS.md must start with a top-level Markdown heading")
+
+          banned_rules = [
+              ("semicolon", re.compile(r";")),
+              ("phrasal-verb", re.compile(r"\b(spin(?:ning|s)? up|spun up|reach(?:ing|es|ed)? out|div(?:e|es|ing|ed) into|kick(?:ing|s|ed)? off|circl(?:e|es|ing|ed) back|touch(?:ing|es|ed)? base)\b", re.I)),
+              ("marketing-adjective", re.compile(r"\b(seamless(?:ly)?|robust(?:ly)?|cutting-edge|effortless(?:ly)?|blazing[- ]fast|world-class|state-of-the-art|game-chang(?:ing|er))\b", re.I)),
+              ("nominalization", re.compile(r"\b(perform|performs|performed|conduct|conducts|conducted|carry out|carries out|carried out)\s+(?:a|an|the)\s+\w+(?:tion|sion|ment|ance|ence|ysis)\b", re.I)),
+          ]
+
+          def check_markdown_file(md_path: pathlib.Path) -> list[str]:
+              lines = md_path.read_text(encoding="utf-8").splitlines()
+              file_violations: list[str] = []
+              in_fence = False
+              fence_char = ""
+              fence_len = 0
+
+              for idx, raw_line in enumerate(lines):
+                  line_no = idx + 1
+                  trimmed = raw_line.strip()
+
+                  fence_match = re.match(r"^[ \t]*(`{3,}|~{3,})", raw_line)
+                  if fence_match:
+                      marker = fence_match.group(1)
+                      if not in_fence:
+                          in_fence = True
+                          fence_char = marker[0]
+                          fence_len = len(marker)
+                      elif marker[0] == fence_char and len(marker) >= fence_len and trimmed == marker:
+                          in_fence = False
+                      continue
+
+                  if in_fence or not trimmed or trimmed.startswith("#") or trimmed.startswith("|"):
+                      continue
+
+                  masked = re.sub(r"`[^`]*`", "CODE", trimmed)
+                  masked = re.sub(r"\]\([^)]*\)", "]", masked)
+                  for rule_name, pattern in banned_rules:
+                      if pattern.search(masked):
+                          file_violations.append(f"{md_path}:{line_no}: {rule_name}: {trimmed}")
+                  sentence = re.sub(r"^\d+\.\s*|^[-*]\s*", "", masked)
+                  words = re.findall(r"[A-Za-z0-9_'-]+", sentence)
+                  if len(words) > 25:
+                      file_violations.append(
+                          f"{md_path}:{line_no}: exceeds 25 words ({len(words)}): {trimmed}"
+                      )
+
+              return file_violations
+
+          violations = check_markdown_file(agents_path)
+          if violations:
+              print("\n".join(violations), file=sys.stderr)
+              sys.exit(1)
+
+          print("ASD-STE100 check passed for AGENTS.md (0 violations).")
+          PY
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run quality gate
+        run: pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build && pnpm run test:pack && pnpm run validate:mcp
+
+  cross-platform-smoke:
+    name: Packed CLI Smoke (${{ matrix.os }} / Node ${{ matrix.node }})
+    needs: quality
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ["22"]
+        include:
+          - os: ubuntu-latest
+            node: "24"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and verify packed npx & pnx CLI
+        run: pnpm run build && pnpm run test:pack

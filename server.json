@@ -1,0 +1,83 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jatkeshave/github-codemode-mcp",
+  "title": "GitHub Code Mode MCP",
+  "description": "Complete GitHub REST OAS3 + GraphQL MCP server via Cloudflare Code Mode, with file upload/download.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/jatkeshave/github-codemode-mcp",
+  "repository": {
+    "url": "https://github.com/jatkeshave/github-codemode-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "github-codemode-mcp",
+      "version": "0.1.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "GITHUB_TOKEN",
+          "description": "GitHub Personal Access Token (fine-grained recommended, classic supported). GH_TOKEN and GITHUB_PAT are accepted as fallbacks.",
+          "isRequired": true,
+          "isSecret": true,
+          "format": "string"
+        },
+        {
+          "name": "GITHUB_API_URL",
+          "description": "GitHub REST API base URL. Use https://<host>/api/v3 for GitHub Enterprise Server.",
+          "isRequired": false,
+          "default": "https://api.github.com",
+          "format": "string",
+          "placeholder": "https://api.github.com"
+        },
+        {
+          "name": "GITHUB_SPEC",
+          "description": "Bundled OpenAPI spec to expose: dotcom, ghec, or ghes.",
+          "isRequired": false,
+          "default": "dotcom",
+          "format": "string",
+          "choices": ["dotcom", "ghec", "ghes"]
+        },
+        {
+          "name": "GITHUB_API_VERSION",
+          "description": "Value sent as the X-GitHub-Api-Version header.",
+          "isRequired": false,
+          "default": "2022-11-28",
+          "format": "string"
+        },
+        {
+          "name": "GITHUB_READ_ONLY",
+          "description": "Block mutating requests when true while allowing GET/HEAD, POST /markdown, and GraphQL queries.",
+          "isRequired": false,
+          "default": "false",
+          "format": "boolean"
+        },
+        {
+          "name": "GITHUB_FILES_DIR",
+          "description": "Local folder for $file / $fileBase64 uploads and saveTo downloads. Every path is locked inside it. Disabled when unset.",
+          "isRequired": false,
+          "format": "filepath"
+        },
+        {
+          "name": "GITHUB_TIMEOUT_MS",
+          "description": "Outbound GitHub HTTP timeout in milliseconds.",
+          "isRequired": false,
+          "default": "30000",
+          "format": "number"
+        },
+        {
+          "name": "GITHUB_MAX_RETRIES",
+          "description": "Max retries on 429, 503, and rate-limited 403 responses.",
+          "isRequired": false,
+          "default": "2",
+          "format": "number"
+        }
+      ]
+    }
+  ]
+}
