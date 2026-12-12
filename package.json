@@ -1,0 +1,92 @@
+{
+  "name": "github-codemode-mcp",
+  "version": "0.1.0",
+  "description": "Complete GitHub REST OpenAPI 3 & GraphQL passthrough MCP server powered by Cloudflare Code Mode",
+  "type": "module",
+  "mcpName": "io.github.jatkeshave/github-codemode-mcp",
+  "license": "MIT",
+  "author": "jatkeshave",
+  "homepage": "https://github.com/jatkeshave/github-codemode-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/jatkeshave/github-codemode-mcp/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jatkeshave/github-codemode-mcp.git"
+  },
+  "bin": {
+    "github-codemode-mcp": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "server.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "github",
+    "github-api",
+    "github-enterprise",
+    "cloudflare",
+    "codemode",
+    "openapi"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "dev": "tsx src/cli.ts",
+    "doctor": "tsx src/cli.ts --doctor",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "sync:spec": "tsx scripts/sync-spec.ts",
+    "test:pack": "tsx scripts/smoke-pack.ts",
+    "validate:mcp": "tsx scripts/mcp-registry.ts validate",
+    "login:mcp": "tsx scripts/mcp-registry.ts login",
+    "publish:mcp": "tsx scripts/mcp-registry.ts publish",
+    "publish:npm": "pnpm run build && pnpm publish --access public",
+    "release": "pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build && pnpm run test:pack && pnpm run validate:mcp && pnpm publish --access public && pnpm run publish:mcp",
+    "wiki:push": "tsx scripts/push-wiki.ts",
+    "prepare": "husky"
+  },
+  "dependencies": {
+    "@cfworker/json-schema": "catalog:",
+    "@cloudflare/codemode": "catalog:",
+    "@modelcontextprotocol/sdk": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@cloudflare/workers-types": "catalog:",
+    "@commitlint/cli": "catalog:",
+    "@commitlint/config-conventional": "catalog:",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "husky": "catalog:",
+    "lint-staged": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vite-plugin-dts": "catalog:",
+    "vitest": "catalog:",
+    "wrangler": "catalog:"
+  }
+}
