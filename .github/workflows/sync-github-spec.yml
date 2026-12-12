@@ -1,0 +1,60 @@
+name: Sync GitHub REST OAS3 Specs
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-github-spec
+  cancel-in-progress: true
+
+jobs:
+  sync-spec:
+    name: Refresh GitHub dotcom, GHEC & GHES Specs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download and compact official GitHub OAS3 specs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: pnpm run sync:spec
+
+      - name: Verify lint, typecheck, tests, and build
+        run: pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build
+
+      - name: Create Pull Request if specs changed
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore(spec): sync GitHub REST OAS3 specifications"
+          title: "chore(spec): sync GitHub REST OAS3 specifications"
+          body: |
+            Automated weekly refresh of compacted GitHub REST OpenAPI 3.0 specifications (`specs/github-dotcom.min.json`, `specs/github-ghec.min.json`, `specs/github-ghes.min.json`, and `specs/manifest.json`).
+
+            All lint, typecheck, test, and Vite 8 build checks passed after compaction.
+          branch: chore/sync-github-specs
+          delete-branch: true
+          labels: |
+            dependencies
+            openapi

@@ -1,0 +1,42 @@
+{
+  "updatedAt": "2026-12-12T22:13:32.354Z",
+  "specs": {
+    "dotcom": {
+      "id": "dotcom",
+      "file": "github-dotcom.min.json",
+      "sourceUrl": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
+      "openapi": "3.0.3",
+      "version": "1.1.4",
+      "paths": 851,
+      "endpoints": 1296,
+      "schemas": 667,
+      "bytes": 3134117,
+      "sha256": "90b9993b63f754f4d3f004df8b690a6a2162ebe5441a8ec948a66806c3d169f2"
+    },
+    "ghec": {
+      "id": "ghec",
+      "file": "github-ghec.min.json",
+      "sourceUrl": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/ghec/ghec.json",
+      "openapi": "3.0.3",
+      "version": "1.1.4",
+      "paths": 1035,
+      "endpoints": 1596,
+      "schemas": 768,
+      "bytes": 3707804,
+      "sha256": "d9e62a56218b27d833981f6c896d0a6b2d43d42484ac169d84461ea8ae71a81b"
+    },
+    "ghes": {
+      "id": "ghes",
+      "file": "github-ghes.min.json",
+      "sourceUrl": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/ghes-3.23/ghes-3.23.json",
+      "openapi": "3.0.3",
+      "version": "1.1.4",
+      "ghesVersion": "3.23",
+      "paths": 733,
+      "endpoints": 1135,
+      "schemas": 628,
+      "bytes": 2143467,
+      "sha256": "64b8cda45704d993c6e4593f68f5bab551c8d9bf66fbc819e840b7abf6df7119"
+    }
+  }
+}
