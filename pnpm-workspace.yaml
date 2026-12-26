@@ -20,7 +20,7 @@ catalog:
   "@types/node": ^22.15.0
   "@vitest/coverage-v8": ^5.1.2
   husky: ^9.1.7
-  lint-staged: ^17.7.0
+  lint-staged: ^17.7.1
   tsx: ^4.23.15
   typescript: ^6.0.3
   vite: ^8.0.0
