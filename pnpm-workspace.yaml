@@ -26,7 +26,7 @@ catalog:
   vite: ^8.0.0
   vite-plugin-dts: ^5.1.2
   vitest: ^5.1.2
-  wrangler: ^4.173.1
+  wrangler: ^4.177.0
   zod: ^4.0.0
 minimumReleaseAgeExclude:
   - "@biomejs/biome@2.6.11"
