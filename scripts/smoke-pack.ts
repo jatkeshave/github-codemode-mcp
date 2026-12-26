@@ -5,10 +5,18 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { CLI_BIN_NAME, PACKAGE_NAME } from "../src/identity.js";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PACKAGE_NAME = "github-codemode-mcp";
 const MIN_PATH_COUNT = 500;
+
+const FORBIDDEN_TARBALL_PATTERNS = [
+  /(^|\/)\.env($|\.)/,
+  /(^|\/)\.dev\.vars$/,
+  /(^|\/)\.npmrc$/,
+  /(^|\/)\.local-qa(\/|$)/,
+  /(^|\/)github-local-qa(\/|$)/,
+];
 
 const REQUIRED_TARBALL_FILES = [
   "package/dist/cli.js",
@@ -34,7 +42,32 @@ interface SearchProbe {
   hasContentsPut?: boolean;
   hasPullsList?: boolean;
   hasGraphql?: boolean;
+  hasLegacyTeams?: boolean;
   pathCount?: number;
+}
+
+interface PackedPackageJson {
+  name?: string;
+  version?: string;
+  mcpName?: string;
+  bin?: Record<string, string>;
+  publishConfig?: {
+    access?: string;
+  };
+}
+
+interface PackedServerJson {
+  name?: string;
+  version?: string;
+  packages?: Array<{
+    identifier?: string;
+    version?: string;
+  }>;
+}
+
+interface ExpectedServerIdentity {
+  name: string;
+  version: string;
 }
 
 function commandExists(command: string): boolean {
@@ -59,13 +92,13 @@ function resolvePnxRunner(tarballPath: string): RunnerCommand {
     return {
       label: "pnx",
       command: pnxCommand,
-      baseArgs: [`--package=${tarballPath}`, PACKAGE_NAME],
+      baseArgs: [`--package=${tarballPath}`, CLI_BIN_NAME],
     };
   }
   return {
     label: "pnpm dlx",
     command: getPnpmCommand(),
-    baseArgs: ["dlx", `--package=${tarballPath}`, PACKAGE_NAME],
+    baseArgs: ["dlx", `--package=${tarballPath}`, CLI_BIN_NAME],
   };
 }
 
@@ -74,7 +107,7 @@ function resolveRunners(tarballPath: string): RunnerCommand[] {
     {
       label: "npx",
       command: getNpxCommand(),
-      baseArgs: ["--yes", `--package=${tarballPath}`, PACKAGE_NAME],
+      baseArgs: ["--yes", `--package=${tarballPath}`, CLI_BIN_NAME],
     },
     resolvePnxRunner(tarballPath),
   ];
@@ -122,8 +155,8 @@ function listTarballEntries(tarballPath: string): string[] {
 
 function assertNoSecretFiles(entries: readonly string[]): void {
   for (const entry of entries) {
-    if (/(^|\/)\.env($|\.)/.test(entry) || /(^|\/)\.dev\.vars$/.test(entry)) {
-      throw new Error(`Security violation: forbidden secret file "${entry}" found inside tarball`);
+    if (FORBIDDEN_TARBALL_PATTERNS.some((pattern) => pattern.test(entry))) {
+      throw new Error(`Security violation: forbidden file "${entry}" found inside tarball`);
     }
   }
 }
@@ -137,22 +170,73 @@ function assertRequiredFiles(entries: readonly string[]): void {
   }
 }
 
-function assertCatalogExpanded(tarballPath: string): void {
-  const packedPkgRaw = execFileSync("tar", ["-xOzf", tarballPath, "package/package.json"], {
+function readTarballFile(tarballPath: string, entryPath: string): string {
+  return execFileSync("tar", ["-xOzf", tarballPath, entryPath], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
   });
+}
+
+function assertPackedManifestParity(
+  packedPkg: PackedPackageJson,
+  packedServer: PackedServerJson,
+): void {
+  if (packedPkg.name !== PACKAGE_NAME) {
+    throw new Error(
+      `Packed package.json name mismatch: expected "${PACKAGE_NAME}", got "${packedPkg.name ?? ""}"`,
+    );
+  }
+  if (packedPkg.publishConfig?.access !== "public") {
+    throw new Error(
+      `Packed package.json publishConfig.access must be "public", got "${packedPkg.publishConfig?.access ?? ""}"`,
+    );
+  }
+  if (packedPkg.bin?.[CLI_BIN_NAME] !== "./dist/cli.js") {
+    throw new Error(
+      `Packed package.json bin["${CLI_BIN_NAME}"] must be "./dist/cli.js", got "${packedPkg.bin?.[CLI_BIN_NAME] ?? ""}"`,
+    );
+  }
+  if (!packedPkg.mcpName || packedPkg.mcpName !== packedServer.name) {
+    throw new Error(
+      `Manifest mcpName mismatch: package.json="${packedPkg.mcpName ?? ""}", server.json="${packedServer.name ?? ""}"`,
+    );
+  }
+  const npmPackage = packedServer.packages?.[0];
+  if (!npmPackage || packedPkg.name !== npmPackage.identifier) {
+    throw new Error(
+      `Manifest package identifier mismatch: package.json="${packedPkg.name}", server.json="${npmPackage?.identifier ?? ""}"`,
+    );
+  }
+  if (
+    !packedPkg.version ||
+    packedPkg.version !== packedServer.version ||
+    packedPkg.version !== npmPackage.version
+  ) {
+    throw new Error(
+      `Manifest version mismatch: package.json="${packedPkg.version ?? ""}", server.json="${packedServer.version ?? ""}", packages[0]="${npmPackage.version ?? ""}"`,
+    );
+  }
+}
+
+function assertPackedManifests(tarballPath: string): void {
+  const packedPkgRaw = readTarballFile(tarballPath, "package/package.json");
   if (packedPkgRaw.includes("catalog:")) {
     throw new Error("Packed package.json still contains unexpanded catalog: references");
   }
+  const packedServerRaw = readTarballFile(tarballPath, "package/server.json");
+  const packedPkg = JSON.parse(packedPkgRaw) as PackedPackageJson;
+  const packedServer = JSON.parse(packedServerRaw) as PackedServerJson;
+  assertPackedManifestParity(packedPkg, packedServer);
 }
 
 function verifyTarballContents(tarballPath: string): void {
   const entries = listTarballEntries(tarballPath);
   assertNoSecretFiles(entries);
   assertRequiredFiles(entries);
-  assertCatalogExpanded(tarballPath);
-  console.error(`Tarball verified (${entries.length} entries, zero secret env files).`);
+  assertPackedManifests(tarballPath);
+  console.error(
+    `Tarball verified (${entries.length} entries, zero forbidden files, manifest parity OK).`,
+  );
 }
 
 function isGitHubEnvKey(key: string): boolean {
@@ -198,6 +282,32 @@ function assertVersionCommand(
   console.error(`${runner.label} --version passed (${actualVersion}).`);
 }
 
+function assertHelpCommand(
+  runner: RunnerCommand,
+  cleanCwd: string,
+  env: Record<string, string>,
+): void {
+  const result = spawnSync(runner.command, [...runner.baseArgs, "--help"], {
+    cwd: cleanCwd,
+    env,
+    encoding: "utf8",
+    shell: process.platform === "win32",
+  });
+
+  if (result.status !== 0) {
+    throw new Error(
+      `${runner.label} --help failed (exit ${result.status ?? "null"}): ${result.stderr || result.error?.message || ""}`,
+    );
+  }
+
+  for (const flag of ["--transport", "--files-dir", "--doctor"]) {
+    if (!result.stdout.includes(flag)) {
+      throw new Error(`${runner.label} --help stdout missing expected flag "${flag}"`);
+    }
+  }
+  console.error(`${runner.label} --help passed.`);
+}
+
 const SEARCH_PROBE_CODE = `async () => {
   const spec = await codemode.spec();
   return {
@@ -205,6 +315,7 @@ const SEARCH_PROBE_CODE = `async () => {
     hasContentsPut: Boolean(spec.paths["/repos/{owner}/{repo}/contents/{path}"]?.put),
     hasPullsList: Boolean(spec.paths["/repos/{owner}/{repo}/pulls"]?.get),
     hasGraphql: Boolean(spec.paths["/graphql"]?.post),
+    hasLegacyTeams: Boolean(spec.paths["/teams/{team_id}"]),
     pathCount: Object.keys(spec.paths).length,
   };
 }`;
@@ -228,6 +339,7 @@ function assertSearchProbe(label: string, probe: SearchProbe): void {
     probe.hasContentsPut &&
     probe.hasPullsList &&
     probe.hasGraphql &&
+    probe.hasLegacyTeams === false &&
     (probe.pathCount ?? 0) > MIN_PATH_COUNT;
   if (!ok) {
     throw new Error(`${label} search output failed assertions: ${JSON.stringify(probe)}`);
@@ -238,6 +350,7 @@ async function assertMcpStdioRoundTrip(
   runner: RunnerCommand,
   cleanCwd: string,
   baseEnv: Record<string, string>,
+  expected: ExpectedServerIdentity,
 ): Promise<void> {
   const transportErrors: string[] = [];
   const stderrChunks: string[] = [];
@@ -264,6 +377,13 @@ async function assertMcpStdioRoundTrip(
 
   try {
     await client.connect(transport);
+
+    const serverVersion = client.getServerVersion();
+    if (serverVersion?.name !== expected.name || serverVersion?.version !== expected.version) {
+      throw new Error(
+        `${runner.label} serverInfo mismatch: expected ${JSON.stringify(expected)}, got ${JSON.stringify(serverVersion)}`,
+      );
+    }
 
     const { tools } = await client.listTools();
     const toolNames = tools.map((tool) => tool.name);
@@ -318,7 +438,11 @@ async function main(): Promise<void> {
     const zeroEnv = createZeroGitHubEnv(npmCacheDir);
     for (const runner of resolveRunners(tarballPath)) {
       assertVersionCommand(runner, cleanCwd, version, zeroEnv);
-      await assertMcpStdioRoundTrip(runner, cleanCwd, zeroEnv);
+      assertHelpCommand(runner, cleanCwd, zeroEnv);
+      await assertMcpStdioRoundTrip(runner, cleanCwd, zeroEnv, {
+        name: PACKAGE_NAME,
+        version,
+      });
     }
 
     console.error("Packed tarball smoke verification passed for all runners.");

@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag (e.g. v0.1.0) to publish without creating a new release"
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -17,47 +22,97 @@ jobs:
     steps:
       - name: Run Release Please
         id: release
+        if: github.event_name != 'workflow_dispatch' || inputs.tag == ''
         uses: googleapis/release-please-action@v4
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
+      - name: Resolve publish target
+        id: publish
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            if ! echo "$INPUT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "ERROR: Invalid tag input '$INPUT_TAG'. Expected format vX.Y.Z." >&2
+              exit 1
+            fi
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "tag_name=$INPUT_TAG" >> "$GITHUB_OUTPUT"
+          elif [ "$RELEASE_CREATED" = "true" ]; then
+            if ! echo "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+              echo "ERROR: Invalid release tag '$RELEASE_TAG'. Expected format vX.Y.Z." >&2
+              exit 1
+            fi
+            echo "should_publish=true" >> "$GITHUB_OUTPUT"
+            echo "tag_name=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout release tag
-        if: steps.release.outputs.release_created == 'true'
-        uses: actions/checkout@v4
+        if: steps.publish.outputs.should_publish == 'true'
+        uses: actions/checkout@v7
         with:
-          ref: ${{ steps.release.outputs.tag_name }}
+          ref: refs/tags/${{ steps.publish.outputs.tag_name }}
 
       - name: Setup pnpm
-        if: steps.release.outputs.release_created == 'true'
-        uses: pnpm/action-setup@v4
+        if: steps.publish.outputs.should_publish == 'true'
+        uses: pnpm/action-setup@v6
         with:
           version: 12
 
       - name: Setup Node.js for OIDC Trusted Publishing
-        if: steps.release.outputs.release_created == 'true'
-        uses: actions/setup-node@v4
+        if: steps.publish.outputs.should_publish == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version: "24"
-          registry-url: "https://registry.npmjs.org"
           cache: "pnpm"
 
       - name: Install dependencies
-        if: steps.release.outputs.release_created == 'true'
+        if: steps.publish.outputs.should_publish == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Verify full release gate
-        if: steps.release.outputs.release_created == 'true'
+        if: steps.publish.outputs.should_publish == 'true'
         run: pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build && pnpm run test:pack && pnpm run validate:mcp
 
       - name: Publish package to npm with provenance
-        if: steps.release.outputs.release_created == 'true'
-        run: pnpm publish --access public --provenance --no-git-checks
+        if: steps.publish.outputs.should_publish == 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          TAG_NAME: ${{ steps.publish.outputs.tag_name }}
+        run: |
+          VERSION="${TAG_NAME#v}"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
+            if npm view "@jatkeshave/github-codemode-mcp@${VERSION}" version >/dev/null 2>&1; then
+              echo "@jatkeshave/github-codemode-mcp@${VERSION} is already live on npm; skipping npm publish."
+              exit 0
+            fi
+          fi
+          pnpm publish --access public --provenance --no-git-checks
 
       - name: Authenticate with Official MCP Registry (GitHub OIDC)
-        if: steps.release.outputs.release_created == 'true'
+        if: steps.publish.outputs.should_publish == 'true'
         run: pnpm exec tsx scripts/mcp-registry.ts login github-oidc
 
       - name: Publish server.json to Official MCP Registry
-        if: steps.release.outputs.release_created == 'true'
-        run: pnpm exec tsx scripts/mcp-registry.ts publish server.json
+        if: steps.publish.outputs.should_publish == 'true'
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            echo "Publishing server.json to Official MCP Registry (attempt ${attempt}/6)..."
+            if pnpm exec tsx scripts/mcp-registry.ts publish server.json; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 6 ]; then
+              echo "Attempt ${attempt} failed; waiting 15s for npm propagation..." >&2
+              sleep 15
+            fi
+          done
+          echo "ERROR: Failed to publish server.json to Official MCP Registry after 6 attempts." >&2
+          exit 1
