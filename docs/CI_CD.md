@@ -45,18 +45,18 @@ flowchart LR
 
 ## 2. Workflow Reference Matrix
 
-| Workflow | Triggers | Concurrency | Jobs (Timeout) | Permissions | Purpose |
-| --- | --- | --- | --- | --- | --- |
-| `ci.yml` | `push` / `pull_request` (`main`), `workflow_dispatch` | `cancel-in-progress: true` | `changes` (5m), `quality` (15m), `workflow-lint` (5m), `docker-smoke` (15m), `cross-platform-smoke` (15m), `ci-gate` (5m) | `contents: read` per job; `ci-gate`: `{}` | Classifies changed files, runs checks, and aggregates into `CI Gate` |
-| `release.yml` | `push` (`main`), `workflow_dispatch` (`tag` input) | `cancel-in-progress: false` | `release-please` (10m), `publish-npm-mcp` (15m), `publish-docker` (20m) | `release-please`: `contents: write`, `pull-requests: write`; `publish-npm-mcp`: `contents: read`, `id-token: write`; `publish-docker`: `contents: read`, `packages: write`, `attestations: write`, `id-token: write` | Opens release PRs, tags `vX.Y.Z`, publishes npm + MCP Registry + GHCR |
-| `security.yml` | `push` / `pull_request` (`main`, ignores `wiki/**`, `docs/**`, `*.md`, `LICENSE`), Mon 04:00 UTC cron, `workflow_dispatch` | `cancel-in-progress: true` | `codeql` (20m), `supply-chain` (10m) | `codeql`: `actions: read`, `contents: read`, `security-events: write`; `supply-chain`: `contents: read` | Runs CodeQL v4.39.7 (`javascript-typescript`), `pnpm audit --audit-level=high`, and secret checks |
-| `sync-github-spec.yml` | Mon 06:00 UTC cron, `workflow_dispatch` | `cancel-in-progress: true` | `sync-spec` (15m) | `contents: write`, `pull-requests: write` | Runs `scripts/sync-spec.ts`, validates build/pack/MCP, opens PR via `peter-evans/create-pull-request` v8.1.4 |
-| `sync-wiki.yml` | `push` (`main`: `wiki/**`, `scripts/push-wiki.ts`), `workflow_dispatch` | `cancel-in-progress: true` | `sync-wiki` (5m) | `contents: write` | Runs `node scripts/push-wiki.ts` on Node 24 without `pnpm install` |
+| Workflow               | Triggers                                                                                                                   | Concurrency                 | Jobs (Timeout)                                                                                                            | Permissions                                                                                                                                                                                                          | Purpose                                                                                                      |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `ci.yml`               | `push` / `pull_request` (`main`), `workflow_dispatch`                                                                      | `cancel-in-progress: true`  | `changes` (5m), `quality` (15m), `workflow-lint` (5m), `docker-smoke` (15m), `cross-platform-smoke` (15m), `ci-gate` (5m) | `contents: read` per job; `ci-gate`: `{}`                                                                                                                                                                            | Classifies changed files, runs checks, and aggregates into `CI Gate`                                         |
+| `release.yml`          | `push` (`main`), `workflow_dispatch` (`tag` input)                                                                         | `cancel-in-progress: false` | `release-please` (10m), `publish-npm-mcp` (15m), `publish-docker` (20m)                                                   | `release-please`: `contents: write`, `pull-requests: write`; `publish-npm-mcp`: `contents: read`, `id-token: write`; `publish-docker`: `contents: read`, `packages: write`, `attestations: write`, `id-token: write` | Opens release PRs, tags `vX.Y.Z`, publishes npm + MCP Registry + GHCR                                        |
+| `security.yml`         | `push` / `pull_request` (`main`, ignores `wiki/**`, `docs/**`, `*.md`, `LICENSE`), Mon 04:00 UTC cron, `workflow_dispatch` | `cancel-in-progress: true`  | `codeql` (20m), `supply-chain` (10m)                                                                                      | `codeql`: `actions: read`, `contents: read`, `security-events: write`; `supply-chain`: `contents: read`                                                                                                              | Runs CodeQL v4.39.7 (`javascript-typescript`), `pnpm audit --audit-level=high`, and secret checks            |
+| `sync-github-spec.yml` | Mon 06:00 UTC cron, `workflow_dispatch`                                                                                    | `cancel-in-progress: true`  | `sync-spec` (15m)                                                                                                         | `contents: write`, `pull-requests: write`                                                                                                                                                                            | Runs `scripts/sync-spec.ts`, validates build/pack/MCP, opens PR via `peter-evans/create-pull-request` v8.1.4 |
+| `sync-wiki.yml`        | `push` (`main`: `wiki/**`, `scripts/push-wiki.ts`), `workflow_dispatch`                                                    | `cancel-in-progress: true`  | `sync-wiki` (5m)                                                                                                          | `contents: write`                                                                                                                                                                                                    | Runs `node scripts/push-wiki.ts` on Node 24 without `pnpm install`                                           |
 
 ### `ci.yml` Job Details
 
 - **`changes`**: Computes `code`, `docker`, `workflows`, and `rules` outputs plus a single-line `smoke_matrix` JSON array.
-  - On `pull_request`, docs-only paths (`docs/**`, `wiki/**`, `*.md`, `LICENSE`) leave all flags false; `AGENTS.md` sets `rules`; `.github/**` or `.actrc` sets `workflows`; `Dockerfile` or `.dockerignore` sets `docker`; all other files set `code`.
+  - On `pull_request`, docs-only paths (`docs/**`, `wiki/**`, `README.md`, `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE`, `CODE_OF_CONDUCT.md`) leave all flags false; `AGENTS.md` sets `rules`; `.github/**` or `.actrc` sets `workflows`; `Dockerfile` or `.dockerignore` sets `docker`; all other files (including `CHANGELOG.md`) set `code`.
   - On `push` to `main`, `workflow_dispatch`, or diff errors, all flags default to `true`.
 - **`quality` (`Quality Gate`)**: Always runs `node scripts/check-secrets.ts` and `python3 scripts/ste-lint.py --selftest && python3 scripts/ste-lint.py AGENTS.md`. When `code == 'true'`, it also runs `lint`, `typecheck`, `test`, `build`, `test:pack -- --skip-build`, `validate:mcp`, and `check:worker` (`wrangler deploy --dry-run --outdir=.cache/worker-dist`).
 - **`workflow-lint` (`Workflow Lint`)**: Downloads `actionlint v1.7.12`, verifies its SHA-256 digest, and lints `.github/workflows/*.yml`.
@@ -80,17 +80,17 @@ All third-party and first-party actions pin to full 40-character commit SHAs wit
 
 ### Least-Privilege Permissions
 
-| Job | `contents` | `pull-requests` | `packages` | `attestations` | `security-events` | `actions` | `id-token` |
-| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `ci.yml` (`changes`, `quality`, `workflow-lint`, `docker-smoke`, `cross-platform-smoke`) | `read` | — | — | — | — | — | — |
-| `ci.yml` (`ci-gate`) | — | — | — | — | — | — | — |
-| `release.yml` (`release-please`) | `write` | `write` | — | — | — | — | — |
-| `release.yml` (`publish-npm-mcp`) | `read` | — | — | — | — | — | `write` |
-| `release.yml` (`publish-docker`) | `read` | — | `write` | `write` | — | — | `write` |
-| `security.yml` (`codeql`) | `read` | — | — | — | `write` | `read` | — |
-| `security.yml` (`supply-chain`) | `read` | — | — | — | — | — | — |
-| `sync-github-spec.yml` (`sync-spec`) | `write` | `write` | — | — | — | — | — |
-| `sync-wiki.yml` (`sync-wiki`) | `write` | — | — | — | — | — | — |
+| Job                                                                                      | `contents` | `pull-requests` | `packages` | `attestations` | `security-events` | `actions` | `id-token` |
+| ---------------------------------------------------------------------------------------- | :--------: | :-------------: | :--------: | :------------: | :---------------: | :-------: | :--------: |
+| `ci.yml` (`changes`, `quality`, `workflow-lint`, `docker-smoke`, `cross-platform-smoke`) |   `read`   |        —        |     —      |       —        |         —         |     —     |     —      |
+| `ci.yml` (`ci-gate`)                                                                     |     —      |        —        |     —      |       —        |         —         |     —     |     —      |
+| `release.yml` (`release-please`)                                                         |  `write`   |     `write`     |     —      |       —        |         —         |     —     |     —      |
+| `release.yml` (`publish-npm-mcp`)                                                        |   `read`   |        —        |     —      |       —        |         —         |     —     |  `write`   |
+| `release.yml` (`publish-docker`)                                                         |   `read`   |        —        |  `write`   |    `write`     |         —         |     —     |  `write`   |
+| `security.yml` (`codeql`)                                                                |   `read`   |        —        |     —      |       —        |      `write`      |  `read`   |     —      |
+| `security.yml` (`supply-chain`)                                                          |   `read`   |        —        |     —      |       —        |         —         |     —     |     —      |
+| `sync-github-spec.yml` (`sync-spec`)                                                     |  `write`   |     `write`     |     —      |       —        |         —         |     —     |     —      |
+| `sync-wiki.yml` (`sync-wiki`)                                                            |  `write`   |        —        |     —      |       —        |         —         |     —     |     —      |
 
 ### Keyless OIDC Publishing and `environment: release`
 
@@ -152,7 +152,7 @@ PRs opened by `peter-evans/create-pull-request` using the default `GITHUB_TOKEN`
 
 The repository ships [`.actrc`](../.actrc) and sample event payloads under `.github/act/events/`:
 
-- `.actrc` maps `ubuntu-latest=catthehacker/ubuntu:act-latest`, sets `--container-architecture linux/amd64`, and writes artifacts to `/tmp/act-artifacts`.
+- `.actrc` maps `ubuntu-latest=catthehacker/ubuntu:act-latest` and sets `--container-architecture linux/amd64`.
 - `.github/act/events/pull_request.json` simulates a `pull_request` event against `main`.
 - `.github/act/events/release-dispatch.json` simulates a `workflow_dispatch` release recovery run with a `tag` input.
 
@@ -163,13 +163,14 @@ Store any local tokens in `.secrets` or `.act-secrets` (both gitignored and bloc
 act --list
 
 # Validate workflow graph and expressions without running containers
-act pull_request -e .github/act/events/pull_request.json --dryrun
-act workflow_dispatch -e .github/act/events/release-dispatch.json --dryrun
+# (scope with -W so act skips cloning github/codeql-action in security.yml)
+act pull_request -W .github/workflows/ci.yml -e .github/act/events/pull_request.json --dryrun
+act workflow_dispatch -W .github/workflows/release.yml -e .github/act/events/release-dispatch.json --dryrun
 
 # Run Linux-compatible jobs locally (requires Docker)
-act pull_request -e .github/act/events/pull_request.json -j quality
-act pull_request -e .github/act/events/pull_request.json -j workflow-lint
-act pull_request -e .github/act/events/pull_request.json -j supply-chain
+act pull_request -W .github/workflows/ci.yml -e .github/act/events/pull_request.json -j quality
+act pull_request -W .github/workflows/ci.yml -e .github/act/events/pull_request.json -j workflow-lint
+act pull_request -W .github/workflows/security.yml -e .github/act/events/pull_request.json -j supply-chain
 ```
 
 ### `act` Limitations
@@ -187,11 +188,11 @@ Use `actionlint` (or `workflow-lint`), `act --dryrun`, and local `pnpm` scripts 
 
 ## 6. Troubleshooting Guide
 
-| Symptom | Cause | Fix |
-| --- | --- | --- |
-| `cross-platform-smoke` macOS leg cancels after 20–28 minutes | Burst of concurrent PRs exhausted GitHub's 5-slot macOS concurrency cap | Wait for active macOS runs to drain, then click **Re-run failed jobs**. Dependabot grouping and the 4-leg PR matrix reduce queue pressure |
-| `ERR_PNPM_AUTH_TOKEN_EXCHANGE` (HTTP 404) in `publish-npm-mcp` | npmjs.com Trusted Publisher config does not match repository, workflow filename (`release.yml`), or environment (`release`), or job lacks Node 24 / `id-token: write` | Verify the exact Trusted Publisher binding on `npmjs.com`, confirm the `release` GitHub Environment exists, then re-run via `workflow_dispatch` with `tag: vX.Y.Z` |
-| `sync-wiki.yml` or `pnpm run wiki:push` fails cloning `.wiki.git` | GitHub Wiki repository has not been initialized yet | Open the repository **Wiki** tab on GitHub, click **Create the first page**, save once, and re-run `sync-wiki.yml` |
-| Dependabot does not open a `@types/node` v26 PR (or TS2722 errors after bumping `@types/node`) | `@types/node` major version targets newer Node APIs than `engines.node` (`>=22.0.0`) | Keep `@types/node` on major `22` (ignored in `.github/dependabot.yml`) until Node 22 LTS drops from `engines.node` |
-| `release.yml` rejects `tag` input | Tag does not match whole-string `^v[0-9]+\.[0-9]+\.[0-9]+$` (or includes whitespace/newlines) | Re-run `workflow_dispatch` with an exact `vX.Y.Z` tag string |
-| `scripts/mcp-registry.ts` fails with unpinned checksum error | `MCP_PUBLISHER_VERSION` changed without a matching pinned SHA-256 hash | Update the pinned checksum in `scripts/mcp-registry.ts`, or pass `MCP_PUBLISHER_ALLOW_UNVERIFIED=1` only for temporary local testing |
+| Symptom                                                                                        | Cause                                                                                                                                                                 | Fix                                                                                                                                                                |
+| ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `cross-platform-smoke` macOS leg cancels after 20–28 minutes                                   | Burst of concurrent PRs exhausted GitHub's 5-slot macOS concurrency cap                                                                                               | Wait for active macOS runs to drain, then click **Re-run failed jobs**. Dependabot grouping and the 4-leg PR matrix reduce queue pressure                          |
+| `ERR_PNPM_AUTH_TOKEN_EXCHANGE` (HTTP 404) in `publish-npm-mcp`                                 | npmjs.com Trusted Publisher config does not match repository, workflow filename (`release.yml`), or environment (`release`), or job lacks Node 24 / `id-token: write` | Verify the exact Trusted Publisher binding on `npmjs.com`, confirm the `release` GitHub Environment exists, then re-run via `workflow_dispatch` with `tag: vX.Y.Z` |
+| `sync-wiki.yml` or `pnpm run wiki:push` fails cloning `.wiki.git`                              | GitHub Wiki repository has not been initialized yet                                                                                                                   | Open the repository **Wiki** tab on GitHub, click **Create the first page**, save once, and re-run `sync-wiki.yml`                                                 |
+| Dependabot does not open a `@types/node` v26 PR (or TS2722 errors after bumping `@types/node`) | `@types/node` major version targets newer Node APIs than `engines.node` (`>=22.0.0`)                                                                                  | Keep `@types/node` on major `22` (ignored in `.github/dependabot.yml`) until Node 22 LTS drops from `engines.node`                                                 |
+| `release.yml` rejects `tag` input                                                              | Tag does not match whole-string `^v[0-9]+\.[0-9]+\.[0-9]+$` (or includes whitespace/newlines)                                                                         | Re-run `workflow_dispatch` with an exact `vX.Y.Z` tag string                                                                                                       |
+| `scripts/mcp-registry.ts` fails with unpinned checksum error                                   | `MCP_PUBLISHER_VERSION` changed without a matching pinned SHA-256 hash                                                                                                | Update the pinned checksum in `scripts/mcp-registry.ts`, or pass `MCP_PUBLISHER_ALLOW_UNVERIFIED=1` only for temporary local testing                               |

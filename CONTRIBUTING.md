@@ -34,21 +34,21 @@ Thank you for contributing to `github-codemode-mcp`! Please review [AGENTS.md](.
 
 ## Common Commands
 
-| Command                 | Purpose                                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------------------ |
-| `pnpm run dev`          | Run the CLI from TypeScript source via `tsx`                                               |
-| `pnpm run doctor`       | Test live `GET /user` connectivity, rate limit, files-dir status, and print client configs |
-| `pnpm run lint`         | Run Biome formatter and linter checks                                                      |
-| `pnpm run lint:fix`     | Auto-format and fix lint issues with Biome                                                 |
-| `pnpm run typecheck`    | Run strict TypeScript typechecking (`tsc --noEmit`)                                        |
-| `pnpm test`             | Run the Vitest unit and MCP protocol integration suite                                     |
-| `pnpm run build`        | Bundle `dist/` with Vite 8 (Rolldown + `vite-plugin-dts`)                                  |
-| `pnpm run test:pack`      | Pack tarball, assert `.env` exclusion, and smoke-test `npx` & `pnx` (supports `-- --skip-build`) |
-| `pnpm run validate:mcp`   | Validate `server.json` with the Official MCP Registry `mcp-publisher`                            |
-| `pnpm run check:worker`   | Run Cloudflare Worker dry-run bundle check (`wrangler deploy --dry-run --outdir=.cache/worker-dist`) |
-| `pnpm run check:secrets`  | Check tracked git files for forbidden secrets (`node scripts/check-secrets.ts`, zero deps)       |
-| `pnpm run lint:ste`       | Check `AGENTS.md` against Strict ASD-STE100 rules (`python3 scripts/ste-lint.py AGENTS.md`)      |
-| `pnpm run sync:spec`      | Refresh and compact the latest `dotcom`, `ghec`, and newest `ghes` GitHub REST OAS3 specs        |
+| Command                  | Purpose                                                                                              |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| `pnpm run dev`           | Run the CLI from TypeScript source via `tsx`                                                         |
+| `pnpm run doctor`        | Test live `GET /user` connectivity, rate limit, files-dir status, and print client configs           |
+| `pnpm run lint`          | Run Biome formatter and linter checks                                                                |
+| `pnpm run lint:fix`      | Auto-format and fix lint issues with Biome                                                           |
+| `pnpm run typecheck`     | Run strict TypeScript typechecking (`tsc --noEmit` and `tsconfig.worker.json`)                       |
+| `pnpm test`              | Run the Vitest unit and MCP protocol integration suite                                               |
+| `pnpm run build`         | Bundle `dist/` with Vite 8 (Rolldown + `vite-plugin-dts`)                                            |
+| `pnpm run test:pack`     | Pack tarball, assert `.env` exclusion, and smoke-test `npx` & `pnx` (supports `-- --skip-build`)     |
+| `pnpm run validate:mcp`  | Validate `server.json` with the Official MCP Registry `mcp-publisher`                                |
+| `pnpm run check:worker`  | Run Cloudflare Worker dry-run bundle check (`wrangler deploy --dry-run --outdir=.cache/worker-dist`) |
+| `pnpm run check:secrets` | Check tracked git files for forbidden secrets (`node scripts/check-secrets.ts`, zero deps)           |
+| `pnpm run lint:ste`      | Check `AGENTS.md` against Strict ASD-STE100 rules (`python3 scripts/ste-lint.py AGENTS.md`)          |
+| `pnpm run sync:spec`     | Refresh and compact the latest `dotcom`, `ghec`, and newest `ghes` GitHub REST OAS3 specs            |
 
 ## Project Standards
 
@@ -66,8 +66,8 @@ The repository includes `.actrc` and sample payloads in `.github/act/events/` fo
 
 ```bash
 act --list
-act pull_request -e .github/act/events/pull_request.json --dryrun
-act pull_request -e .github/act/events/pull_request.json -j quality
+act pull_request -W .github/workflows/ci.yml -e .github/act/events/pull_request.json --dryrun
+act pull_request -W .github/workflows/ci.yml -e .github/act/events/pull_request.json -j quality
 ```
 
 `act` does not run macOS/Windows legs, full CodeQL scans, or live OIDC publishing. See [docs/CI_CD.md](./docs/CI_CD.md) for the full architecture, security model, release runbook, and troubleshooting guide.

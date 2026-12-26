@@ -14,6 +14,8 @@ const FORBIDDEN_TARBALL_PATTERNS = [
   /(^|\/)\.env($|\.)/,
   /(^|\/)\.dev\.vars$/,
   /(^|\/)\.npmrc$/,
+  /(^|\/)\.secrets$/,
+  /(^|\/)\.act-secrets$/,
   /(^|\/)\.local-qa(\/|$)/,
   /(^|\/)github-local-qa(\/|$)/,
 ];
