@@ -24,7 +24,7 @@ Thank you for contributing to `github-codemode-mcp`! Please review [AGENTS.md](.
    ```
 
    Edit `.env` with your GitHub Personal Access Token (`GITHUB_TOKEN`) and, for GitHub Enterprise Server, `GITHUB_API_URL` and `GITHUB_SPEC=ghes`. See the [fine-grained token permissions](./README.md#fine-grained-token-permissions) table.
-   `.env`, `.env.*` (other than `.env.example`), and `.dev.vars` are gitignored and actively rejected by `.husky/pre-commit` so secrets are never staged or committed.
+   `.env`, `.env.*` (other than `.env.example`), `.dev.vars`, `.npmrc`, `.secrets`, and `.act-secrets` are gitignored and actively rejected by `.husky/pre-commit` so secrets are never staged or committed.
 
 3. Verify your GitHub connection and inspect generated client configurations:
 
@@ -43,9 +43,12 @@ Thank you for contributing to `github-codemode-mcp`! Please review [AGENTS.md](.
 | `pnpm run typecheck`    | Run strict TypeScript typechecking (`tsc --noEmit`)                                        |
 | `pnpm test`             | Run the Vitest unit and MCP protocol integration suite                                     |
 | `pnpm run build`        | Bundle `dist/` with Vite 8 (Rolldown + `vite-plugin-dts`)                                  |
-| `pnpm run test:pack`    | Pack tarball, assert `.env` exclusion, and smoke-test `npx` & `pnx`                        |
-| `pnpm run validate:mcp` | Validate `server.json` with the Official MCP Registry `mcp-publisher`                      |
-| `pnpm run sync:spec`    | Refresh and compact the latest `dotcom`, `ghec`, and newest `ghes` GitHub REST OAS3 specs  |
+| `pnpm run test:pack`      | Pack tarball, assert `.env` exclusion, and smoke-test `npx` & `pnx` (supports `-- --skip-build`) |
+| `pnpm run validate:mcp`   | Validate `server.json` with the Official MCP Registry `mcp-publisher`                            |
+| `pnpm run check:worker`   | Run Cloudflare Worker dry-run bundle check (`wrangler deploy --dry-run --outdir=.cache/worker-dist`) |
+| `pnpm run check:secrets`  | Check tracked git files for forbidden secrets (`node scripts/check-secrets.ts`, zero deps)       |
+| `pnpm run lint:ste`       | Check `AGENTS.md` against Strict ASD-STE100 rules (`python3 scripts/ste-lint.py AGENTS.md`)      |
+| `pnpm run sync:spec`      | Refresh and compact the latest `dotcom`, `ghec`, and newest `ghes` GitHub REST OAS3 specs        |
 
 ## Project Standards
 
@@ -57,14 +60,25 @@ Thank you for contributing to `github-codemode-mcp`! Please review [AGENTS.md](.
 - **Files Folder Lock**: Every `$file`, `$fileBase64`, and `saveTo` path must stay inside `--files-dir`. Keep the `..`, absolute-path, and symlink-escape tests green.
 - **Rule Linting**: When creating or updating `AGENTS.md` or other rule files, keep them compliant with Strict ASD-STE100 and check them with `ste-lint.py`. CI also runs automated ASD-STE100 checks on `AGENTS.md`.
 
+## Local CI Verification (`act`)
+
+The repository includes `.actrc` and sample payloads in `.github/act/events/` for testing Linux workflows locally with `act`. Keep any local tokens in gitignored `.secrets` or `.act-secrets`.
+
+```bash
+act --list
+act pull_request -e .github/act/events/pull_request.json --dryrun
+act pull_request -e .github/act/events/pull_request.json -j quality
+```
+
+`act` does not run macOS/Windows legs, full CodeQL scans, or live OIDC publishing. See [docs/CI_CD.md](./docs/CI_CD.md) for the full architecture, security model, release runbook, and troubleshooting guide.
+
 ## Commit & Pull Request Guidelines
 
 - Follow **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`, `ci:`). Husky (`commit-msg` via `commitlint`) enforces commit message formatting automatically.
 - Before opening a PR, verify the full local quality gate passes:
 
   ```bash
-  pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build && pnpm run test:pack && pnpm run validate:mcp
+  pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build && pnpm run test:pack -- --skip-build && pnpm run validate:mcp && pnpm run check:worker && pnpm run check:secrets
   ```
 
-- If you modify pages in `wiki/`, the `sync-wiki` workflow automatically mirrors `wiki/*.md` to the GitHub Wiki upon merge to `main`.
-- Weekly spec syncs run via `.github/workflows/sync-github-spec.yml` (GitHub REST OAS3 specs from `github/rest-api-description`), which opens a PR on branch `chore/sync-github-specs` when the specs change.
+- CI consolidates all checks into a single required status check named `CI Gate`. See [docs/CI_CD.md](./docs/CI_CD.md) for workflow details, `release.yml` OIDC publishing, `sync-wiki.yml` (Node 24 native TS), and weekly OpenAPI sync PRs (`chore/sync-github-specs`).
