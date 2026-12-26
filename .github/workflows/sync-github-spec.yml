@@ -5,9 +5,7 @@ on:
     - cron: "0 6 * * 1"
   workflow_dispatch:
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: sync-github-spec
@@ -17,19 +15,23 @@ jobs:
   sync-spec:
     name: Refresh GitHub dotcom, GHEC & GHES Specs
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-        with:
-          version: 12
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22"
+          node-version: "24"
           cache: "pnpm"
 
       - name: Install dependencies
@@ -40,11 +42,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: pnpm run sync:spec
 
-      - name: Verify lint, typecheck, tests, and build
-        run: pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build
+      - name: Verify lint, typecheck, tests, build, pack, and MCP validation
+        run: pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build && pnpm run test:pack -- --skip-build && pnpm run validate:mcp
 
       - name: Create Pull Request if specs changed
-        uses: peter-evans/create-pull-request@v8
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: "chore(spec): sync GitHub REST OAS3 specifications"
@@ -52,7 +54,7 @@ jobs:
           body: |
             Automated weekly refresh of compacted GitHub REST OpenAPI 3.0 specifications (`specs/github-dotcom.min.json`, `specs/github-ghec.min.json`, `specs/github-ghes.min.json`, and `specs/manifest.json`).
 
-            All lint, typecheck, test, and Vite 8 build checks passed after compaction.
+            All lint, typecheck, test, Vite 8 build, pack smoke, and MCP validation checks passed after compaction.
           branch: chore/sync-github-specs
           delete-branch: true
           labels: |
