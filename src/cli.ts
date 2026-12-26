@@ -9,6 +9,7 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { formatDoctorReport, runDoctor } from "./doctor/run-doctor.js";
 import { NodeSandboxExecutor } from "./executors/node-sandbox-executor.js";
 import { type GitHubConfig, loadEnvIfPresent, loadGitHubConfig } from "./github/config.js";
+import { DEFAULT_PACKAGE_VERSION } from "./identity.js";
 import { createGitHubMcpServer } from "./server/create-server.js";
 import type { GitHubSpecId } from "./spec/load-spec.js";
 
@@ -68,7 +69,7 @@ export function resolvePackageVersion(): string {
     }
   }
 
-  return "0.1.0";
+  return DEFAULT_PACKAGE_VERSION;
 }
 
 function readFlagValue(argv: readonly string[], index: number, flag: string): [string, number] {

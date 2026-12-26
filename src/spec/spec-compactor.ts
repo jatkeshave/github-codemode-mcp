@@ -1,3 +1,5 @@
+import { matchSunsetRestPath } from "../github/sunset-endpoints.js";
+
 export type OpenApiDocument = Record<string, unknown> & {
   openapi: string;
   paths: Record<string, unknown>;
@@ -89,7 +91,7 @@ function shouldStripKey(key: string, parentKey?: string): boolean {
   if (parentKey !== undefined && LITERAL_NAME_PARENTS.has(parentKey)) {
     return false;
   }
-  return STRIPPED_KEYS.has(key) || key.startsWith("x-github");
+  return STRIPPED_KEYS.has(key) || key.startsWith("x-github") || key.startsWith("x-octokit");
 }
 
 function transformNode(value: unknown, parentKey?: string): unknown {
@@ -305,21 +307,33 @@ export function injectGraphqlOperation(doc: OpenApiDocument): OpenApiDocument {
   };
 }
 
+function filterSunsetPaths(paths: Record<string, unknown>): Record<string, unknown> {
+  const kept: Record<string, unknown> = {};
+  for (const [path, item] of Object.entries(paths)) {
+    if (matchSunsetRestPath(path) !== undefined) {
+      continue;
+    }
+    kept[path] = item;
+  }
+  return kept;
+}
+
 /**
- * Compact a GitHub REST OpenAPI 3.x description: strip examples, `x-github*` metadata,
- * webhooks and `servers` overrides (routing is the host requester's job), truncate long
- * descriptions, prune unused components, and inject the `POST /graphql` operation.
- * Local `$ref`s are kept unexpanded so lazy resolvers handle circular schemas safely.
+ * Compact a GitHub REST OpenAPI 3.x description: strip examples, `x-github*` and `x-octokit*`
+ * metadata, sunset endpoints, webhooks and `servers` overrides (routing is the host requester's
+ * job), truncate long descriptions, prune unused components, and inject the `POST /graphql`
+ * operation. Local `$ref`s are kept unexpanded so lazy resolvers handle circular schemas safely.
  */
 export function compactGitHubSpec(raw: OpenApiDocument, specId = "github"): OpenApiDocument {
   const transformed = transformNode(raw);
   if (!isPlainRecord(transformed)) {
     throw new TypeError(`Invalid OpenAPI document for spec "${specId}"`);
   }
+  const rawPaths = isPlainRecord(transformed.paths) ? transformed.paths : {};
   const normalized = {
     ...transformed,
     openapi: typeof transformed.openapi === "string" ? transformed.openapi : "3.0.3",
-    paths: isPlainRecord(transformed.paths) ? transformed.paths : {},
+    paths: filterSunsetPaths(rawPaths),
   } as OpenApiDocument;
   return injectGraphqlOperation(pruneUnusedComponents(normalized));
 }

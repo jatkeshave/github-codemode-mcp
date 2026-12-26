@@ -54,10 +54,67 @@ describe("createGitHubRequester", () => {
       /ssrf/i,
     );
     await expect(request({ method: "GET", path: "/user\nsecret" })).rejects.toThrow(/ssrf/i);
+    await expect(request({ method: "GET", path: "/user%00" })).rejects.toThrow(/ssrf/i);
+    await expect(request({ method: "GET", path: "/user%0d%0a" })).rejects.toThrow(/ssrf/i);
+    await expect(request({ method: "GET", path: "/user%7f" })).rejects.toThrow(/ssrf/i);
     await expect(request({ method: "GET", path: "/user#frag" })).rejects.toThrow(/ssrf/i);
     await expect(request({ method: "GET", path: "" })).rejects.toThrow(/ssrf/i);
 
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("blocks sunset GitHub REST endpoints and access_token query params before fetch while allowing projectsV2", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    const request = createGitHubRequester(createTestConfig(), fetchMock);
+
+    await expect(request({ method: "GET", path: "/teams/42" })).rejects.toThrow(
+      /\/orgs\/\{org\}\/teams\/\{team_slug\}/,
+    );
+    await expect(request({ method: "GET", path: "/projects/10" })).rejects.toThrow(
+      /projectsV2.*\/orgs\/\{org\}\/projectsV2/i,
+    );
+    await expect(request({ method: "GET", path: "/repos/o/r/projects" })).rejects.toThrow(
+      /projectsV2/i,
+    );
+    await expect(request({ method: "GET", path: "/orgs/o/projects" })).rejects.toThrow(
+      /projectsV2/i,
+    );
+    await expect(request({ method: "GET", path: "/users/o/projects" })).rejects.toThrow(
+      /projectsV2/i,
+    );
+    await expect(request({ method: "GET", path: "/user/projects" })).rejects.toThrow(/projectsV2/i);
+    await expect(request({ method: "PUT", path: "/repos/o/r/import" })).rejects.toThrow(
+      /git push|GitHub Enterprise Importer/i,
+    );
+    await expect(request({ method: "GET", path: "/authorizations" })).rejects.toThrow(
+      /fine-grained PATs|GitHub App web flow/i,
+    );
+    await expect(request({ method: "GET", path: "/applications/grants" })).rejects.toThrow(
+      /fine-grained PATs|GitHub App web flow/i,
+    );
+    await expect(
+      request({ method: "DELETE", path: "/applications/cid/tokens/tok" }),
+    ).rejects.toThrow(/\/applications\/\{client_id\}\/token/);
+    await expect(request({ method: "GET", path: "/applications/cid/grants/gr" })).rejects.toThrow(
+      /\/applications\/\{client_id\}\/token/,
+    );
+    await expect(request({ method: "GET", path: "/user?access_token=secret" })).rejects.toThrow(
+      /access_token in URL query parameters/i,
+    );
+    await expect(
+      request({ method: "GET", path: "/user", query: { access_token: "secret" } }),
+    ).rejects.toThrow(/access_token in URL query parameters/i);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await request({ method: "GET", path: "/orgs/o/projectsV2" });
+    await request({ method: "GET", path: "/orgs/o/teams/core" });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it("sends Authorization, Accept, X-GitHub-Api-Version, and User-Agent headers", async () => {

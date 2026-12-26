@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   DEFAULT_SPEC,
+  GITHUB_SPEC_IDS,
   type GitHubSpecId,
   MANIFEST_FILE,
+  readSpecManifest,
   SPEC_FILE_MAP,
   type SpecManifest,
   type SpecManifestEntry,
@@ -228,8 +230,47 @@ export async function syncAllSpecs(fetchImpl: typeof fetch = fetch): Promise<Spe
   return manifest;
 }
 
+/**
+ * Recompact existing local `specs/*.min.json` files in place and regenerate `specs/manifest.json`
+ * counts, sizes, and SHA-256 hashes while preserving existing `sourceUrl` and `ghesVersion`.
+ */
+export async function recompactLocalSpecs(): Promise<SpecManifest> {
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const specsDir = resolve(rootDir, "specs");
+  const existingManifest = readSpecManifest();
+  const entries = {} as Record<GitHubSpecId, SpecManifestEntry>;
+
+  for (const specId of GITHUB_SPEC_IDS) {
+    const existing = existingManifest.specs[specId];
+    const target: SpecTarget = {
+      specId,
+      url: existing.sourceUrl,
+      outFile: SPEC_FILE_MAP[specId],
+      ...(existing.ghesVersion !== undefined ? { ghesVersion: existing.ghesVersion } : {}),
+    };
+    const filePath = resolve(specsDir, target.outFile);
+    const raw: unknown = JSON.parse(readFileSync(filePath, "utf8"));
+    validateOpenApiSpec(raw, target);
+    const entry = writeCompactedSpec(specsDir, target, raw);
+    entries[specId] = entry;
+    console.error(
+      `Recompacted ${target.outFile}: ${entry.endpoints} endpoints across ${entry.paths} paths (${entry.schemas} schemas, ${(entry.bytes / (1024 * 1024)).toFixed(2)} MiB)`,
+    );
+  }
+
+  const manifest: SpecManifest = {
+    updatedAt: new Date().toISOString(),
+    specs: entries,
+  };
+
+  writeFileSync(resolve(specsDir, MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`);
+  console.error(`Wrote specs/${MANIFEST_FILE}`);
+  return manifest;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  syncAllSpecs().catch((error: unknown) => {
+  const run = process.argv.includes("--local") ? recompactLocalSpecs : syncAllSpecs;
+  run().catch((error: unknown) => {
     console.error("Failed to sync GitHub specs:", error);
     process.exitCode = 1;
   });

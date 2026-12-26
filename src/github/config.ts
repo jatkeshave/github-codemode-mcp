@@ -2,6 +2,7 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import process from "node:process";
 import { z } from "zod";
+import { DEFAULT_PACKAGE_VERSION } from "../identity.js";
 import type { GitHubSpecId } from "../spec/load-spec.js";
 
 export interface GitHubConfig {
@@ -29,7 +30,7 @@ const DEFAULT_API_URL = "https://api.github.com";
 const DEFAULT_API_VERSION = "2022-11-28";
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_RETRIES = 2;
-const DEFAULT_VERSION = "0.1.0";
+const DEFAULT_VERSION = DEFAULT_PACKAGE_VERSION;
 const TOKEN_ENV_NAMES = ["GITHUB_TOKEN", "GH_TOKEN", "GITHUB_PAT"] as const;
 
 const specIdSchema = z.enum(GITHUB_SPEC_IDS);

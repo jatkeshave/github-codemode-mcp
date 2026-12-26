@@ -5,6 +5,7 @@ import type { Executor } from "@cloudflare/codemode";
 import { openApiMcpServer } from "@cloudflare/codemode/mcp";
 import { describe, expect, it } from "vitest";
 import { compareVersions, selectLatestGhesVersion } from "../../scripts/sync-spec.js";
+import { matchSunsetRestPath } from "../../src/github/sunset-endpoints.js";
 import {
   DEFAULT_SPEC,
   type GitHubSpecId,
@@ -58,6 +59,22 @@ describe("loadGitHubSpec and readSpecManifest", () => {
       expect(entry.bytes).toBe(rawBuffer.byteLength);
       expect(entry.sha256).toBe(sha256);
       expect(doc.paths).toHaveProperty(GRAPHQL_PATH);
+    }
+  });
+
+  it("omits sunset paths and retains projectsV2 and dependency-graph/sbom across all bundled specs", () => {
+    for (const specId of ["dotcom", "ghec", "ghes"] as const) {
+      const doc = loadGitHubSpec(specId);
+      const paths = Object.keys(doc.paths);
+      const sunsetMatches = paths.filter((path) => matchSunsetRestPath(path) !== undefined);
+      expect(sunsetMatches).toEqual([]);
+      expect(doc.paths).not.toHaveProperty("/teams/{team_id}");
+      expect(doc.paths).not.toHaveProperty("/projects/{project_id}");
+      expect(doc.paths).not.toHaveProperty("/repos/{owner}/{repo}/import");
+      expect(doc.paths).not.toHaveProperty("/authorizations");
+      expect(doc.paths).not.toHaveProperty("/applications/grants");
+      expect(doc.paths).toHaveProperty("/orgs/{org}/projectsV2");
+      expect(doc.paths).toHaveProperty("/repos/{owner}/{repo}/dependency-graph/sbom");
     }
   });
 

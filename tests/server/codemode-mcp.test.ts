@@ -230,10 +230,14 @@ describe("createGitHubMcpServer", () => {
     return client;
   }
 
-  it("exports concise GitHub Code Mode instructions covering pagination, files, uploads, and GraphQL", () => {
+  it("exports concise GitHub Code Mode instructions covering pagination, projection, sunset replacements, files, uploads, and GraphQL", () => {
     expect(GITHUB_CODEMODE_INSTRUCTIONS).toContain("per_page");
     expect(GITHUB_CODEMODE_INSTRUCTIONS).toContain("page");
+    expect(GITHUB_CODEMODE_INSTRUCTIONS).toContain("*_url");
+    expect(GITHUB_CODEMODE_INSTRUCTIONS).toContain("!item.pull_request");
     expect(GITHUB_CODEMODE_INSTRUCTIONS).toContain("Markdown");
+    expect(GITHUB_CODEMODE_INSTRUCTIONS).toContain("/orgs/{org}/teams/{team_slug}");
+    expect(GITHUB_CODEMODE_INSTRUCTIONS).toContain("/orgs/{org}/projectsV2");
     expect(GITHUB_CODEMODE_INSTRUCTIONS).toContain(
       "POST /repos/{owner}/{repo}/releases/{release_id}/assets",
     );
@@ -247,16 +251,20 @@ describe("createGitHubMcpServer", () => {
     expect(GITHUB_CODEMODE_INSTRUCTIONS.length).toBeLessThan(2000);
   });
 
-  it("listTools() exposes search and execute tools with a compact schema footprint", async () => {
+  it("listTools() exposes search and execute tools with <= 1500 estimated tokens and scoped server name", async () => {
     const client = await connectClient(createTestConfig());
+    expect(client.getServerVersion()?.name).toBe("@jatkeshave/github-codemode-mcp");
+
     const { tools } = await client.listTools();
 
     expect(tools.map((tool) => tool.name)).toEqual(["search", "execute"]);
-    expect(JSON.stringify(tools).length).toBeLessThan(10_000);
+    const estimatedTokens = Math.ceil(JSON.stringify(tools).length / 4);
+    expect(estimatedTokens).toBeLessThanOrEqual(1500);
 
     const executeTool = tools.find((tool) => tool.name === "execute");
     expect(executeTool?.description).toContain("POST /graphql");
     expect(executeTool?.description).toContain("$fileBase64");
+    expect(executeTool?.description).toContain("*_url");
   });
 
   it("search tool inspects fixture operations and preserves circular $refs safely", async () => {

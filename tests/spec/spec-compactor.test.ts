@@ -41,6 +41,8 @@ function createMockGitHubSpec(): OpenApiDocument {
           servers: [{ url: "https://uploads.github.com" }],
           "x-github": { category: "releases", enabledForGitHubApps: true },
           "x-github-breaking-changes": [{ message: "strip me" }],
+          "x-octokit": { foo: "bar" },
+          "x-octokit-internal": true,
           parameters: [{ $ref: "#/components/parameters/OwnerParam" }],
           requestBody: {
             content: {
@@ -123,7 +125,7 @@ function createMockGitHubSpec(): OpenApiDocument {
 }
 
 describe("compactGitHubSpec", () => {
-  it("strips x-github*, webhooks, examples, and servers while preserving literal schema property names", () => {
+  it("strips x-github*, x-octokit*, webhooks, examples, and servers while preserving literal schema property names", () => {
     const raw = createMockGitHubSpec();
     const compacted = compactGitHubSpec(raw, "dotcom");
 
@@ -140,6 +142,8 @@ describe("compactGitHubSpec", () => {
     expect(uploadOp).not.toHaveProperty("servers");
     expect(uploadOp).not.toHaveProperty("x-github");
     expect(uploadOp).not.toHaveProperty("x-github-breaking-changes");
+    expect(uploadOp).not.toHaveProperty("x-octokit");
+    expect(uploadOp).not.toHaveProperty("x-octokit-internal");
 
     const assetSchema = compacted.components?.schemas?.ReleaseAsset as {
       properties: Record<string, unknown>;
@@ -218,6 +222,58 @@ describe("compactGitHubSpec", () => {
     expect(recompactedTags.filter((t) => t.name === GRAPHQL_TAG)).toHaveLength(1);
     expect(countSpecOperations(compacted)).toBe(2);
     expect(countSpecSchemas(compacted)).toBe(2);
+  });
+
+  it("strips sunset paths before pruning orphaned schemas while keeping projectsV2", () => {
+    const raw: OpenApiDocument = {
+      openapi: "3.0.3",
+      info: { title: "Sunset test", version: "1.0.0" },
+      paths: {
+        "/teams/{team_id}": {
+          get: {
+            responses: {
+              "200": {
+                content: {
+                  "application/json": {
+                    schema: { $ref: "#/components/schemas/LegacyTeamOnly" },
+                  },
+                },
+              },
+            },
+          },
+        },
+        "/projects/{project_id}": { get: { summary: "Classic project" } },
+        "/repos/{owner}/{repo}/projects": { get: { summary: "Classic repo projects" } },
+        "/repos/{owner}/{repo}/import": { put: { summary: "Source importer" } },
+        "/authorizations": { get: { summary: "Legacy OAuth authorizations" } },
+        "/applications/{client_id}/tokens/{access_token}": {
+          delete: { summary: "Path-embedded token" },
+        },
+        "/orgs/{org}/projectsV2": {
+          get: {
+            responses: {
+              "200": {
+                content: {
+                  "application/json": {
+                    schema: { $ref: "#/components/schemas/ProjectV2" },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      components: {
+        schemas: {
+          LegacyTeamOnly: { type: "object", properties: { id: { type: "integer" } } },
+          ProjectV2: { type: "object", properties: { title: { type: "string" } } },
+        },
+      },
+    };
+
+    const compacted = compactGitHubSpec(raw, "dotcom");
+    expect(Object.keys(compacted.paths)).toEqual(["/orgs/{org}/projectsV2", GRAPHQL_PATH]);
+    expect(Object.keys(compacted.components?.schemas ?? {})).toEqual(["ProjectV2"]);
   });
 
   it("does not mutate the input OpenAPI document", () => {

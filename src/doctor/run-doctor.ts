@@ -1,6 +1,7 @@
 import { resolveOrigins } from "../github/auth.js";
 import { createGitHubRequester } from "../github/client.js";
 import type { GitHubConfig } from "../github/config.js";
+import { PACKAGE_NAME } from "../identity.js";
 import { type GitHubSpecId, loadGitHubSpec, readSpecManifest } from "../spec/load-spec.js";
 import {
   countSpecOperations,
@@ -90,7 +91,7 @@ function buildRunnerArgs(
   runner: "npx" | "pnx",
   config: Pick<GitHubConfig, "spec" | "readOnly" | "filesDir">,
 ): string[] {
-  const args = runner === "npx" ? ["-y", "github-codemode-mcp"] : ["github-codemode-mcp"];
+  const args = runner === "npx" ? ["-y", PACKAGE_NAME] : [PACKAGE_NAME];
   if (config.spec !== "dotcom") {
     args.push("--spec", config.spec);
   }

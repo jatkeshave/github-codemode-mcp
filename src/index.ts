@@ -1,5 +1,3 @@
-export const PACKAGE_NAME = "github-codemode-mcp";
-
 export {
   buildClientConfigSnippets,
   type DoctorClientConfigSet,
@@ -44,6 +42,18 @@ export {
   resolveFilesDir,
 } from "./github/config.js";
 export { isGraphQLReadOnlyQuery } from "./github/read-only.js";
+export {
+  assertNotSunsetEndpoint,
+  matchSunsetRestPath,
+  SUNSET_GITHUB_ENDPOINTS,
+  type SunsetEndpointMatch,
+} from "./github/sunset-endpoints.js";
+export {
+  CLI_BIN_NAME,
+  DEFAULT_PACKAGE_VERSION,
+  MCP_REGISTRY_NAME,
+  PACKAGE_NAME,
+} from "./identity.js";
 export { createGitHubMcpServer } from "./server/create-server.js";
 export { GITHUB_CODEMODE_INSTRUCTIONS } from "./server/instructions.js";
 export {

@@ -129,7 +129,7 @@ describe("runDoctor", () => {
     expect(claudeNpx.mcpServers.github.command).toBe("npx");
     expect(claudeNpx.mcpServers.github.args).toEqual([
       "-y",
-      "github-codemode-mcp",
+      "@jatkeshave/github-codemode-mcp",
       "--read-only",
       "--files-dir",
       filesDir,
@@ -143,7 +143,7 @@ describe("runDoctor", () => {
     };
     expect(vscodePnx.servers.github.type).toBe("stdio");
     expect(vscodePnx.servers.github.command).toBe("pnx");
-    expect(vscodePnx.servers.github.args[0]).toBe("github-codemode-mcp");
+    expect(vscodePnx.servers.github.args[0]).toBe("@jatkeshave/github-codemode-mcp");
     expect(vscodePnx.servers.github.args).toContain("--files-dir");
 
     expect(() => JSON.parse(report.snippets.npx.cursor)).not.toThrow();
@@ -191,7 +191,11 @@ describe("runDoctor", () => {
     const claudePnx = JSON.parse(report.snippets.pnx.claudeDesktop) as {
       mcpServers: { github: { args: string[]; env: Record<string, string> } };
     };
-    expect(claudePnx.mcpServers.github.args).toEqual(["github-codemode-mcp", "--spec", "ghes"]);
+    expect(claudePnx.mcpServers.github.args).toEqual([
+      "@jatkeshave/github-codemode-mcp",
+      "--spec",
+      "ghes",
+    ]);
     expect(claudePnx.mcpServers.github.env.GITHUB_API_URL).toBe("https://github.acme.com/api/v3");
     expect(claudePnx.mcpServers.github.env.GITHUB_SPEC).toBe("ghes");
   });

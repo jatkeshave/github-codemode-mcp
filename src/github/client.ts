@@ -9,6 +9,7 @@ import {
 import { buildAuthHeaders, type GitHubOrigins, resolveOrigins } from "./auth.js";
 import type { GitHubConfig } from "./config.js";
 import { extractGraphQLQuery, isGraphQLReadOnlyQuery } from "./read-only.js";
+import { assertNotSunsetEndpoint } from "./sunset-endpoints.js";
 
 export const SAFE_READ_ONLY_POST_PATHS: ReadonlySet<string> = new Set([
   "/markdown",
@@ -126,6 +127,9 @@ function assertSafePathSegments(pathname: string): void {
       decoded = decodeURIComponent(segment);
     } catch {
       throw new Error(`SSRF guard rejected malformed percent-encoding in path "${pathname}"`);
+    }
+    if (hasControlChars(decoded)) {
+      throw new Error(`SSRF guard rejected control characters in path "${pathname}"`);
     }
     if (
       segment === "." ||
@@ -817,6 +821,7 @@ export function createGitHubRequester(
   return async (options: GitHubRequestOptions): Promise<unknown> => {
     const method = normalizeMethod(options.method);
     const validatedPath = extractValidatedPath(options.path);
+    assertNotSunsetEndpoint(validatedPath.normalizedEndpointPath);
     const accept = resolveAcceptHeader(options.accept);
     validateSaveToTarget(config.filesDir, options.saveTo);
 
@@ -828,6 +833,7 @@ export function createGitHubRequester(
     );
 
     const route = resolveRoute(origins, method, validatedPath, options.query);
+    assertNotSunsetEndpoint(validatedPath.normalizedEndpointPath, route.url.searchParams);
     const prepared = prepareInitialPayload(config, options, method, route.isReleaseUpload, accept);
 
     for (let attempt = 0; attempt <= config.maxRetries; attempt += 1) {
