@@ -1,6 +1,6 @@
 # Cloudflare Workers Deployment
 
-`github-codemode-mcp` includes `src/worker.ts` and `wrangler.jsonc` for deploying a remote Streamable HTTP MCP endpoint (`/mcp`) on Cloudflare Workers using `@cloudflare/codemode`'s `DynamicWorkerExecutor`.
+`@jatkeshave/github-codemode-mcp` includes `src/worker.ts` and `wrangler.jsonc` for deploying a remote Streamable HTTP MCP endpoint (`/mcp`) on Cloudflare Workers using `@cloudflare/codemode`'s `DynamicWorkerExecutor`.
 
 ## Prerequisites
 

@@ -1,22 +1,22 @@
-# `github-codemode-mcp`
+# `@jatkeshave/github-codemode-mcp`
 
 [![CI](https://github.com/jatkeshave/github-codemode-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/jatkeshave/github-codemode-mcp/actions/workflows/ci.yml)
 [![Security](https://github.com/jatkeshave/github-codemode-mcp/actions/workflows/security.yml/badge.svg)](https://github.com/jatkeshave/github-codemode-mcp/actions/workflows/security.yml)
-[![npm version](https://img.shields.io/npm/v/github-codemode-mcp)](https://www.npmjs.com/package/github-codemode-mcp)
+[![npm version](https://img.shields.io/npm/v/%40jatkeshave%2Fgithub-codemode-mcp)](https://www.npmjs.com/package/@jatkeshave/github-codemode-mcp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 **Complete GitHub REST OpenAPI 3.0 + GraphQL passthrough MCP server powered by Cloudflare Code Mode (`@cloudflare/codemode`), with local file upload and download helpers.**
 
-Instead of exposing a partial subset of tools or flooding your LLM context window with over a thousand individual MCP tool schemas, `github-codemode-mcp` exposes **1,296 GitHub.com operations across 851 paths** (plus GraphQL passthrough for Projects v2 and Discussions) behind just **two progressive-discovery tools** (`search` and `execute`, ~1,000 tokens total). Through an opt-in `--files-dir` folder, AI agents can upload release assets, update repository files from local files, and save downloaded assets or workflow logs to disk.
+Instead of exposing a partial subset of tools or flooding your LLM context window with over a thousand individual MCP tool schemas, `@jatkeshave/github-codemode-mcp` exposes **1,272 GitHub.com operations across 838 paths** (plus GraphQL passthrough for Projects v2 and Discussions) behind just **two progressive-discovery tools** (`search` and `execute`, **1,416 estimated tokens** total). Through an opt-in `--files-dir` folder, AI agents can upload release assets, update repository files from local files, and save downloaded assets or workflow logs to disk.
 
 ---
 
 ## Why Code Mode?
 
-| Metric                  | Traditional GitHub MCP Servers      | `github-codemode-mcp` (Code Mode)                                                 |
+| Metric                  | Traditional GitHub MCP Servers      | `@jatkeshave/github-codemode-mcp` (Code Mode)                                     |
 | ----------------------- | ----------------------------------- | --------------------------------------------------------------------------------- |
 | Exposed MCP tools       | Partial subset or 1,000+ schemas    | **2 tools** (`search`, `execute`)                                                 |
-| Context window overhead | Tens of thousands to ~500k+ tokens  | **~1,000 tokens** upfront                                                         |
+| Context window overhead | ~18k to ~70k+ tokens (toolsets)     | **1,416 tokens** upfront (`tools/list`, 5,663 chars)                              |
 | File uploads/downloads  | Often missing (e.g. release assets) | **`$file`, `$fileBase64`, `saveTo`, `accept`** locked inside `--files-dir`        |
 | Multi-step workflows    | Multiple LLM round-trips per call   | **Single `execute` script** (paginate PRs -> summarize, create release -> upload) |
 | GraphQL support         | Separate toolset or missing         | **Synthetic `POST /graphql`** passthrough (Projects v2, Discussions)              |
@@ -30,11 +30,11 @@ Bundled and compacted from [`github/rest-api-description`](https://github.com/gi
 
 | Spec ID  | Target                            | Paths | Endpoints | Schemas | Compacted Size | File                     |
 | -------- | --------------------------------- | ----- | --------- | ------- | -------------- | ------------------------ |
-| `dotcom` | GitHub.com (default)              | 851   | 1,296     | 667     | 2.99 MiB       | `github-dotcom.min.json` |
-| `ghec`   | GitHub Enterprise Cloud           | 1,035 | 1,596     | 768     | 3.54 MiB       | `github-ghec.min.json`   |
-| `ghes`   | GitHub Enterprise Server (`3.23`) | 733   | 1,135     | 628     | 2.04 MiB       | `github-ghes.min.json`   |
+| `dotcom` | GitHub.com (default)              | 838   | 1,272     | 664     | 2.96 MiB       | `github-dotcom.min.json` |
+| `ghec`   | GitHub Enterprise Cloud           | 1,021 | 1,570     | 765     | 3.50 MiB       | `github-ghec.min.json`   |
+| `ghes`   | GitHub Enterprise Server (`3.23`) | 720   | 1,110     | 627     | 2.01 MiB       | `github-ghes.min.json`   |
 
-Only **one** spec is loaded at startup (`--spec dotcom|ghec|ghes` or `GITHUB_SPEC`, defaulting to `dotcom`) because they represent alternatives of the same GitHub API. Unused webhook schemas (`x-webhooks`), examples, and `servers` overrides are stripped while local `$ref` pointers stay intact for `@cloudflare/codemode`.
+Only **one** spec is loaded at startup (`--spec dotcom|ghec|ghes` or `GITHUB_SPEC`, defaulting to `dotcom`) because they represent alternatives of the same GitHub API. Sunset endpoints, `x-octokit*` vendor extensions, unused webhook schemas (`x-webhooks`), examples, and `servers` overrides are stripped while local `$ref` pointers stay intact for `@cloudflare/codemode`.
 
 ---
 
@@ -44,10 +44,10 @@ Requires **Node.js `>=22.0.0`** (for Node.js `--permission` sandbox isolation an
 
 ```bash
 # Run with npx
-npx -y github-codemode-mcp --help
+npx -y @jatkeshave/github-codemode-mcp --help
 
 # Run with pnpm v12 pnx (or pnpm dlx)
-pnx github-codemode-mcp --help
+pnx @jatkeshave/github-codemode-mcp --help
 ```
 
 ### Verify GitHub Connectivity (`--doctor`)
@@ -57,14 +57,14 @@ Run `--doctor` with your Personal Access Token to test `GET /user`, check token 
 ```bash
 mkdir -p ./github-files
 GITHUB_TOKEN="github_pat_your_token" \
-npx -y github-codemode-mcp --doctor --files-dir ./github-files
+npx -y @jatkeshave/github-codemode-mcp --doctor --files-dir ./github-files
 ```
 
 With `pnx`:
 
 ```bash
 GITHUB_TOKEN="github_pat_your_token" \
-pnx github-codemode-mcp --doctor --files-dir ./github-files
+pnx @jatkeshave/github-codemode-mcp --doctor --files-dir ./github-files
 ```
 
 ---
@@ -116,7 +116,7 @@ Point `GITHUB_API_URL` at your Enterprise Server `/api/v3` endpoint and pass `--
 ```bash
 GITHUB_TOKEN="ghp_your_ghes_token" \
 GITHUB_API_URL="https://github.example.com/api/v3" \
-npx -y github-codemode-mcp --spec ghes --files-dir /path/to/github-files --doctor
+npx -y @jatkeshave/github-codemode-mcp --spec ghes --files-dir /path/to/github-files --doctor
 ```
 
 > **Note:** Using `--spec ghes` while `GITHUB_API_URL` is still `https://api.github.com` emits a warning to `stderr`. For GitHub Enterprise Cloud (GHEC), pass `--spec ghec` (data-residency tenants on `https://api.<tenant>.ghe.com` resolve uploads to `https://uploads.<tenant>.ghe.com` and GraphQL to `/graphql`).
@@ -166,7 +166,7 @@ All clients can launch `github-codemode-mcp` via `npx` or `pnx`. Every snippet b
   "mcpServers": {
     "github": {
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token",
         "GITHUB_SPEC": "dotcom",
@@ -184,7 +184,7 @@ Or using `pnx` (`pnpm` v12):
   "mcpServers": {
     "github": {
       "command": "pnx",
-      "args": ["github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token"
       }
@@ -201,7 +201,7 @@ Or using `pnx` (`pnpm` v12):
 ```bash
 claude mcp add github \
   -e GITHUB_TOKEN="github_pat_your_token" \
-  -- npx -y github-codemode-mcp --files-dir /path/to/github-files
+  -- npx -y @jatkeshave/github-codemode-mcp --files-dir /path/to/github-files
 ```
 
 With `pnx`:
@@ -209,7 +209,7 @@ With `pnx`:
 ```bash
 claude mcp add github \
   -e GITHUB_TOKEN="github_pat_your_token" \
-  -- pnx github-codemode-mcp --files-dir /path/to/github-files
+  -- pnx @jatkeshave/github-codemode-mcp --files-dir /path/to/github-files
 ```
 
 </details>
@@ -222,7 +222,7 @@ claude mcp add github \
   "mcpServers": {
     "github": {
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token"
       }
@@ -242,7 +242,7 @@ claude mcp add github \
     "github": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token"
       }
@@ -261,7 +261,7 @@ claude mcp add github \
   "mcpServers": {
     "github": {
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token"
       }
@@ -280,7 +280,7 @@ claude mcp add github \
   "mcpServers": {
     "github": {
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token",
         "GITHUB_SPEC": "dotcom",
@@ -303,7 +303,7 @@ claude mcp add github \
       "command": "npx",
       "args": [
         "-y",
-        "github-codemode-mcp",
+        "@jatkeshave/github-codemode-mcp",
         "--spec",
         "ghes",
         "--files-dir",
@@ -394,7 +394,22 @@ See the [Cloudflare Workers Deployment wiki page](https://github.com/jatkeshave/
 - **Safe Redirects**: Download redirects (`301`/`302`/`303`/`307`/`308`) are followed manually by the host (HTTPS only, max 3 hops), and the `Authorization` header is **never** sent to cross-origin redirect hosts.
 - **Files Folder Lock (`--files-dir`)**: `$file`, `$fileBase64`, and `saveTo` paths are verified inside the configured folder via `realpath` checks, rejecting absolute paths, `..`, NUL bytes, and escaping symlinks.
 - **Safe Read-Only Mode (`--read-only` / `GITHUB_READ_ONLY=true`)**: Blocks all mutating methods while allowing `GET`, `HEAD`, `POST /markdown`, `POST /markdown/raw`, and `POST /graphql` queries (stripping comments and string literals before rejecting `mutation` or `subscription`).
+- **Sunset Endpoint Guard (`src/github/sunset-endpoints.ts`)**: Blocks removed GitHub REST endpoints (`/teams/{id}`, Classic Projects `/projects`, `/repos/{o}/{r}/import`, `/authorizations`, `/applications/grants`, path-embedded token/grant URLs, and `?access_token=`) before outbound requests run and guides agents to supported replacements.
 - **MCP `stdio` Purity**: All server logs and warnings write strictly to `stderr` so JSON-RPC frames on `stdout` stay uncorrupted.
+
+---
+
+## Live Benchmarks vs Official GitHub MCP Server
+
+Measured live against a private fixture repository comparing **`@jatkeshave/github-codemode-mcp`** (`dotcom`, 2 tools) against **`ghcr.io/github/github-mcp-server:latest`** (`--toolsets=default,actions,labels`, 54 tools — see [docs/BENCHMARKS.md](./docs/BENCHMARKS.md) for full `P01`–`P18`, `W01`–`W14`, and methodology):
+
+| Metric                             |              `@jatkeshave/github-codemode-mcp` |             Official (`default,actions,labels`) |         Official (`--toolsets=all`) |
+| ---------------------------------- | ---------------------------------------------: | ----------------------------------------------: | ----------------------------------: |
+| Upfront `tools/list`               |            **2 tools / 1,416 tok** (`5,663 B`) |             54 tools / 37,258 tok (`149,029 B`) | 97 tools / 70,841 tok (`283,361 B`) |
+| Part 1 (`P01`–`P18`) pure I/O      |                     **2,462 tok** (593 ms med) |                      6,448 tok (**488 ms** med) |                                   — |
+| Part 2 (`W01`–`W14`, 11 supported) | **11 calls / 595 ms med / 17,883 modeled tok** | 29 calls / 1,392 ms med / 1,091,100 modeled tok |                                   — |
+
+![Upfront MCP Schema Context Comparison](./docs/assets/benchmark-upfront-context.svg)
 
 ---
 

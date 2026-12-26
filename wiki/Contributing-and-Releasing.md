@@ -24,7 +24,7 @@ pnpm run test:pack     # Tarball check (no .env) + npx/pnx smoke test
 pnpm run validate:mcp  # Official MCP Registry server.json validation
 ```
 
-When editing `AGENTS.md` or other rule files, keep all prose compliant with Strict ASD-STE100 and check every file with `ste-lint.py` (CI also runs automated ASD-STE100 checks on `AGENTS.md`).
+When editing `AGENTS.md` or other rule files, keep all prose compliant with Strict ASD-STE100 and check every file with `python3 scripts/ste-lint.py` (or `pnpm run lint:ste`; CI also runs `scripts/ste-lint.py --selftest` and checks `AGENTS.md`).
 
 ## Git Hooks & Conventional Commits
 
@@ -38,13 +38,13 @@ Husky v9 enforces:
 
 Five GitHub Actions workflows keep releases, OpenAPI specs, wiki pages, and security automated:
 
-| Workflow               | Trigger                                        | Purpose                                                                                                                                       |
-| ---------------------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ci.yml`               | Push / PR to `main`                            | Checks `AGENTS.md` (Strict ASD-STE100), checks for tracked secrets, runs full quality gate, and runs `test:pack` on Ubuntu, macOS, Windows    |
-| `release.yml`          | Push to `main`                                 | Runs Release Please (`package.json` + `server.json`), publishes to npm via OIDC `--provenance`, and publishes `server.json` via `github-oidc` |
-| `sync-wiki.yml`        | Changes to `wiki/**` or `scripts/push-wiki.ts` | Mirrors `wiki/*.md` to `jatkeshave/github-codemode-mcp.wiki.git` via `pnpm run wiki:push`                                                     |
-| `sync-github-spec.yml` | Weekly (Monday 06:00 UTC) & manual dispatch    | Runs `pnpm run sync:spec` (`dotcom`, `ghec`, newest `ghes`), validates lint/typecheck/test/build, and opens PR on `chore/sync-github-specs`   |
-| `security.yml`         | Push / PR / Weekly                             | Runs CodeQL (`javascript-typescript`), `pnpm audit --audit-level=high`, and secret-tracking checks                                            |
+| Workflow               | Trigger                                        | Purpose                                                                                                                                                |
+| ---------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ci.yml`               | Push / PR to `main`                            | Runs `scripts/ste-lint.py` (`--selftest` + `AGENTS.md`), secret-tracking checks, full quality gate, and `test:pack` across Node 22/24 OS matrix        |
+| `release.yml`          | Push to `main` / manual `workflow_dispatch`    | Runs Release Please (`package.json` + `server.json`), publishes `@jatkeshave/github-codemode-mcp` via OIDC `--provenance`, and publishes `server.json` |
+| `sync-wiki.yml`        | Changes to `wiki/**` or `scripts/push-wiki.ts` | Mirrors `wiki/*.md` to `jatkeshave/github-codemode-mcp.wiki.git` via `pnpm run wiki:push`                                                              |
+| `sync-github-spec.yml` | Weekly (Monday 06:00 UTC) & manual dispatch    | Runs `pnpm run sync:spec` (`dotcom`, `ghec`, newest `ghes`), validates lint/typecheck/test/build, and opens PR on `chore/sync-github-specs`            |
+| `security.yml`         | Push / PR / Weekly                             | Runs CodeQL v4 (`github/codeql-action/*@v4`, `javascript-typescript`), `pnpm audit --audit-level=high`, and secret-tracking checks                     |
 
 ## Pushing the GitHub Wiki Manually
 

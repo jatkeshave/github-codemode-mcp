@@ -1,6 +1,6 @@
 # Authentication Guide
 
-`github-codemode-mcp` authenticates with a user-supplied **GitHub Personal Access Token (PAT)** and keeps the token strictly on the host side of the sandbox boundary.
+`@jatkeshave/github-codemode-mcp` authenticates with a user-supplied **GitHub Personal Access Token (PAT)** and keeps the token strictly on the host side of the sandbox boundary.
 
 ## Token Precedence & Format
 
@@ -92,7 +92,7 @@ Run `--doctor` to test authentication against `GET /user` and inspect your envir
 pnpm run doctor
 # or without cloning:
 GITHUB_TOKEN="github_pat_..." \
-npx -y github-codemode-mcp --doctor --files-dir /path/to/github-files
+npx -y @jatkeshave/github-codemode-mcp --doctor --files-dir /path/to/github-files
 ```
 
 For GitHub Enterprise Server:
@@ -100,7 +100,7 @@ For GitHub Enterprise Server:
 ```bash
 GITHUB_TOKEN="ghp_..." \
 GITHUB_API_URL="https://github.example.com/api/v3" \
-npx -y github-codemode-mcp --doctor --spec ghes --files-dir /path/to/github-files
+npx -y @jatkeshave/github-codemode-mcp --doctor --spec ghes --files-dir /path/to/github-files
 ```
 
 `--doctor` reports:

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="420" viewBox="0 0 960 420" role="img" aria-label="Upfront MCP tools/list context cost comparison">
+  <rect width="960" height="420" rx="12" fill="#ffffff" stroke="#d0d7de" stroke-width="1"/>
+  <text x="32" y="38" font-size="19" font-weight="700" fill="#1f2328" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Upfront MCP Schema Tax: Code Mode vs Official GitHub MCP Server</text>
+  <text x="32" y="60" font-size="12.5" fill="#57606a" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">Measured live via MCP tools/list · tokens = ceil(JSON.stringify(tools).length / 4) · *benchmark baseline</text>
+  <g font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">
+  <text x="316" y="110" text-anchor="end" font-size="12.5" fill="#24292f" font-weight="600">@jatkeshave/github-codemode-mcp (2 tools)</text>
+  <rect x="330" y="94" width="470" height="24" rx="5" fill="#eaeef2"/>
+  <rect x="330" y="94" width="9" height="24" rx="5" fill="#0969da"/>
+  <text x="349" y="110" font-size="12" fill="#24292f" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">1,416 tok (5,663 B)</text>
+  <text x="316" y="154" text-anchor="end" font-size="12.5" fill="#24292f" font-weight="400">Official --read-only (28 tools)</text>
+  <rect x="330" y="138" width="470" height="24" rx="5" fill="#eaeef2"/>
+  <rect x="330" y="138" width="123" height="24" rx="5" fill="#6e7781"/>
+  <text x="463" y="154" font-size="12" fill="#24292f" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">18,518 tok (74,071 B)</text>
+  <text x="316" y="198" text-anchor="end" font-size="12.5" fill="#24292f" font-weight="400">Official default (48 tools)</text>
+  <rect x="330" y="182" width="470" height="24" rx="5" fill="#eaeef2"/>
+  <rect x="330" y="182" width="221" height="24" rx="5" fill="#8250df"/>
+  <text x="561" y="198" font-size="12" fill="#24292f" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">33,320 tok (133,279 B)</text>
+  <text x="316" y="242" text-anchor="end" font-size="12.5" fill="#24292f" font-weight="400">Official default,actions,labels (54 tools)*</text>
+  <rect x="330" y="226" width="470" height="24" rx="5" fill="#eaeef2"/>
+  <rect x="330" y="226" width="247" height="24" rx="5" fill="#bf3989"/>
+  <text x="587" y="242" font-size="12" fill="#24292f" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">37,258 tok (149,029 B)</text>
+  <text x="316" y="286" text-anchor="end" font-size="12.5" fill="#24292f" font-weight="400">Official --toolsets=all (97 tools)</text>
+  <rect x="330" y="270" width="470" height="24" rx="5" fill="#eaeef2"/>
+  <rect x="330" y="270" width="470" height="24" rx="5" fill="#cf222e"/>
+  <text x="810" y="286" font-size="12" fill="#24292f" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">70,841 tok (283,361 B)</text>
+  </g>
+  <line x1="32" y1="322" x2="928" y2="322" stroke="#d8dee4" stroke-width="1"/>
+  <text x="32" y="346" font-size="13.5" font-weight="600" fill="#1f2328" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif">10-Turn Compounding Schema Tax (un-cached schema re-send across 10 LLM turns)</text>
+  <g font-family="ui-monospace,SFMono-Regular,Menlo,monospace" font-size="12.5">
+    <rect x="32" y="362" width="286" height="38" rx="6" fill="#ddf4ff" stroke="#54aeff"/>
+    <text x="46" y="385" fill="#0969da" font-weight="600">Code Mode: 14,160 tok</text>
+    <rect x="334" y="362" width="290" height="38" rx="6" fill="#fbefff" stroke="#d8b9ff"/>
+    <text x="348" y="385" fill="#8250df" font-weight="600">Official Bench: 372,580 tok</text>
+    <rect x="640" y="362" width="288" height="38" rx="6" fill="#ffebe9" stroke="#ff8182"/>
+    <text x="654" y="385" fill="#cf222e" font-weight="600">Official All: 708,410 tok</text>
+  </g>
+</svg>

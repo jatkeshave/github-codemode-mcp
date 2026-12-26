@@ -1,6 +1,6 @@
 # Architecture and Code Mode
 
-`github-codemode-mcp` bridges Model Context Protocol clients with the entire GitHub REST API and GraphQL passthrough while keeping context window consumption near ~1,000 tokens.
+`@jatkeshave/github-codemode-mcp` bridges Model Context Protocol clients with the entire GitHub REST API and GraphQL passthrough while keeping context window consumption at **1,416 estimated tokens** (`tools/list`).
 
 ## Request & Sandbox Flow
 
@@ -34,15 +34,15 @@ Instead of serializing over a thousand JSON tool schemas into the system prompt,
 
 | Spec ID  | Target                        | Paths | Endpoints | Schemas | Compacted Size | File                     |
 | -------- | ----------------------------- | ----- | --------- | ------- | -------------- | ------------------------ |
-| `dotcom` | GitHub.com (default)          | 851   | 1,296     | 667     | 2.99 MiB       | `github-dotcom.min.json` |
-| `ghec`   | GitHub Enterprise Cloud       | 1,035 | 1,596     | 768     | 3.54 MiB       | `github-ghec.min.json`   |
-| `ghes`   | GitHub Enterprise Server 3.23 | 733   | 1,135     | 628     | 2.04 MiB       | `github-ghes.min.json`   |
+| `dotcom` | GitHub.com (default)          | 838   | 1,272     | 664     | 2.96 MiB       | `github-dotcom.min.json` |
+| `ghec`   | GitHub Enterprise Cloud       | 1,021 | 1,570     | 765     | 3.50 MiB       | `github-ghec.min.json`   |
+| `ghes`   | GitHub Enterprise Server 3.23 | 720   | 1,110     | 627     | 2.01 MiB       | `github-ghes.min.json`   |
 
 Only one spec is loaded at a time (selected via `--spec` or `GITHUB_SPEC`, defaulting to `dotcom`), because `dotcom`, `ghec`, and `ghes` are alternatives of the same API.
 
 ### What `compactGitHubSpec` Does
 
-- **Strips unused bloat**: Removes `example`, `examples`, `x-github*`, `webhooks`, `x-webhooks`, and per-operation `servers` overrides (host origin routing is handled by `src/github/auth.ts`).
+- **Strips unused bloat**: Removes sunset REST endpoints, `example`, `examples`, `x-github*`, `x-octokit*`, `webhooks`, `x-webhooks`, and per-operation `servers` overrides (host origin routing is handled by `src/github/auth.ts`).
 - **Truncates long prose**: Shortens `description` strings over 400 characters at word boundaries while preserving `$ref` pointers.
 - **Prunes unreachable components**: Drops hundreds of webhook-only component schemas that no REST path references.
 - **Injects `POST /graphql`**: Adds a synthetic `POST /graphql` operation (tag `GraphQL`, body `{ query, variables, operationName }`) so `search` discovers GraphQL for endpoints without REST equivalents (Projects v2, Discussions). No GraphQL schema is bundled.

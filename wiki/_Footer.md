@@ -1,1 +1,1 @@
-`github-codemode-mcp` · [GitHub Repository](https://github.com/jatkeshave/github-codemode-mcp) · MIT License
+`@jatkeshave/github-codemode-mcp` · [GitHub Repository](https://github.com/jatkeshave/github-codemode-mcp) · MIT License

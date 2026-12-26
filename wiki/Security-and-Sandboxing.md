@@ -1,6 +1,6 @@
 # Security and Sandboxing
 
-Running arbitrary LLM-generated JavaScript against a GitHub API token introduces four primary risks: token exfiltration, arbitrary outbound network calls (SSRF), unauthorized local filesystem access, and unintended write mutations. `github-codemode-mcp` isolates all four layers.
+Running arbitrary LLM-generated JavaScript against a GitHub API token introduces four primary risks: token exfiltration, arbitrary outbound network calls (SSRF), unauthorized local filesystem access, and unintended write mutations. `@jatkeshave/github-codemode-mcp` isolates all four layers and blocks sunset GitHub endpoints.
 
 ## 1. Zero-Secret Code Execution Sandbox
 
@@ -57,7 +57,17 @@ When read-only mode is enabled:
   - `/graphql`, **only when the GraphQL document contains no `mutation` or `subscription` operations**
 - `isGraphQLReadOnlyQuery()` strips GraphQL `#` comments and single-line (`"..."`) / block (`"""..."""`) string literals before parsing top-level operation keywords, so a `mutation` or `subscription` hidden after comments or tricked inside strings cannot bypass read-only mode.
 
-## 6. `stdio` Transport Purity & Package Hygiene
+## 6. Sunset Endpoint Guard
+
+`src/github/sunset-endpoints.ts` rejects removed or sunset GitHub REST endpoints before any outbound HTTP request runs and points agents at supported replacements:
+
+- **Legacy Teams (`/teams/{id}`)**: use `/orgs/{org}/teams/{team_slug}...`
+- **Classic Projects v1** (`/projects`, `/orgs/{org}/projects`, `/repos/{owner}/{repo}/projects`, `/users/{user}/projects`, `/user/projects`): use `POST /graphql` (`projectsV2`) or `/orgs/{org}/projectsV2`
+- **Source Importer (`/repos/{owner}/{repo}/import`)**: use `git push` or GitHub Enterprise Importer
+- **OAuth Authorizations & Grants** (`/authorizations`, `/applications/grants`, path-embedded token/grant URLs): use fine-grained PATs, GitHub App web flow, or body-based `/applications/{client_id}/token`
+- **Query-string `?access_token=`**: blocked because authentication uses the `Authorization` header
+
+## 7. `stdio` Transport Purity & Package Hygiene
 
 - **Stdout Guard**: MCP `stdio` frames travel over `stdout`; all server logs, deprecation/spec mismatch warnings, and errors write exclusively to `stderr`.
 - **Tarball Allowlist**: `package.json#files` (`["dist", "server.json", "README.md", "LICENSE"]`) guarantees local `.env` or `.dev.vars` files are never packed into npm releases (`scripts/smoke-pack.ts` asserts `.env` absence on every CI run).

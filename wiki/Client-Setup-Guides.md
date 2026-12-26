@@ -1,6 +1,6 @@
 # Client Setup Guides
 
-`github-codemode-mcp` requires **Node.js `>=22.0.0`** and runs over `stdio` (default) or local Streamable HTTP (`--transport http --port 3000`). Both `npx -y github-codemode-mcp` and `pnx github-codemode-mcp` (`pnpm` v12) work without interactive build-script prompts.
+`github-codemode-mcp` requires **Node.js `>=22.0.0`** and runs over `stdio` (default) or local Streamable HTTP (`--transport http --port 3000`). Both `npx -y @jatkeshave/github-codemode-mcp` and `pnx @jatkeshave/github-codemode-mcp` (`pnpm` v12) work without interactive build-script prompts.
 
 ## CLI Flags in Client Configs
 
@@ -27,7 +27,7 @@ Using `npx`:
   "mcpServers": {
     "github": {
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token",
         "GITHUB_SPEC": "dotcom",
@@ -45,7 +45,7 @@ Using `pnx`:
   "mcpServers": {
     "github": {
       "command": "pnx",
-      "args": ["github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token"
       }
@@ -63,13 +63,13 @@ Register via the CLI (`npx` or `pnx`):
 ```bash
 claude mcp add github \
   -e GITHUB_TOKEN="github_pat_your_token" \
-  -- npx -y github-codemode-mcp --files-dir /path/to/github-files
+  -- npx -y @jatkeshave/github-codemode-mcp --files-dir /path/to/github-files
 ```
 
 ```bash
 claude mcp add github \
   -e GITHUB_TOKEN="github_pat_your_token" \
-  -- pnx github-codemode-mcp --files-dir /path/to/github-files
+  -- pnx @jatkeshave/github-codemode-mcp --files-dir /path/to/github-files
 ```
 
 Or commit a project `.mcp.json` (never place real tokens directly in committed files; reference environment variables or use local user scope):
@@ -79,7 +79,7 @@ Or commit a project `.mcp.json` (never place real tokens directly in committed f
   "mcpServers": {
     "github": {
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "./scratch-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "./scratch-files"],
       "env": {
         "GITHUB_TOKEN": "${GITHUB_TOKEN}"
       }
@@ -99,7 +99,7 @@ Config file: `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project).
   "mcpServers": {
     "github": {
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token"
       }
@@ -108,7 +108,7 @@ Config file: `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project).
 }
 ```
 
-With `pnx`, set `"command": "pnx"` and `"args": ["github-codemode-mcp", "--files-dir", "/path/to/github-files"]`.
+With `pnx`, set `"command": "pnx"` and `"args": ["@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"]`.
 
 ---
 
@@ -122,7 +122,7 @@ Config file: `.vscode/mcp.json` (uses `"servers"` and `"type": "stdio"`):
     "github": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token"
       }
@@ -139,7 +139,7 @@ With `pnx`:
     "github": {
       "type": "stdio",
       "command": "pnx",
-      "args": ["github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token"
       }
@@ -159,7 +159,7 @@ Config file: `~/.codeium/windsurf/mcp_config.json`.
   "mcpServers": {
     "github": {
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token"
       }
@@ -179,7 +179,7 @@ Config file: `~/.gemini/antigravity/mcp_config.json`.
   "mcpServers": {
     "github": {
       "command": "npx",
-      "args": ["-y", "github-codemode-mcp", "--files-dir", "/path/to/github-files"],
+      "args": ["-y", "@jatkeshave/github-codemode-mcp", "--files-dir", "/path/to/github-files"],
       "env": {
         "GITHUB_TOKEN": "github_pat_your_token",
         "GITHUB_SPEC": "dotcom",
@@ -223,7 +223,7 @@ Verify GHES connectivity before adding to a client:
 ```bash
 GITHUB_TOKEN="ghp_your_ghes_token" \
 GITHUB_API_URL="https://github.example.com/api/v3" \
-npx -y github-codemode-mcp --spec ghes --files-dir /path/to/github-files --doctor
+npx -y @jatkeshave/github-codemode-mcp --spec ghes --files-dir /path/to/github-files --doctor
 ```
 
 ---
@@ -233,7 +233,7 @@ npx -y github-codemode-mcp --spec ghes --files-dir /path/to/github-files --docto
 If a client prefers HTTP over `stdio`, launch `github-codemode-mcp` as a local HTTP server bound to `127.0.0.1`:
 
 ```bash
-npx -y github-codemode-mcp --transport http --port 3000 --files-dir /path/to/github-files
+npx -y @jatkeshave/github-codemode-mcp --transport http --port 3000 --files-dir /path/to/github-files
 ```
 
 The MCP endpoint is served at `http://127.0.0.1:3000/mcp` and health checks are exposed at `http://127.0.0.1:3000/health`.
