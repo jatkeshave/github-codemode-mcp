@@ -51,7 +51,7 @@ Thank you for contributing to `github-codemode-mcp`! Please review [AGENTS.md](.
 
 - **Strict TypeScript ESM**: Use `NodeNext` module resolution, `verbatimModuleSyntax`, and small, single-responsibility functions.
 - **Vite 8 & pnpm v12**: Put all `pnpm` settings and `catalog:` pins in `pnpm-workspace.yaml` with camelCase keys (never in `package.json`), and configure Vite 8 with `build.rolldownOptions` (never `build.rollupOptions`).
-- **Zero Native Runtime Build Scripts**: Keep runtime `dependencies` pure JS/TS so `npx -y github-codemode-mcp` and `pnx github-codemode-mcp` run with zero interactive prompts.
+- **Zero Native Runtime Build Scripts**: Keep runtime `dependencies` pure JS/TS so `npx -y @jatkeshave/github-codemode-mcp` and `pnx @jatkeshave/github-codemode-mcp` run with zero interactive prompts.
 - **MCP `stdio` Purity**: Never write logs or banners to `stdout` when running MCP `stdio` transport; write all server diagnostics to `stderr`.
 - **Host-Chosen Origins**: Sandbox code sends relative paths only. Upload, GraphQL, and redirect hosts are chosen by the host requester, and `Authorization` is never sent to a redirect host. Keep tests for every routing or redirect change.
 - **Files Folder Lock**: Every `$file`, `$fileBase64`, and `saveTo` path must stay inside `--files-dir`. Keep the `..`, absolute-path, and symlink-escape tests green.
