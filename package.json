@@ -1,6 +1,6 @@
 {
   "name": "@jatkeshave/github-codemode-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Complete GitHub REST OpenAPI 3 & GraphQL passthrough MCP server powered by Cloudflare Code Mode",
   "type": "module",
   "mcpName": "io.github.jatkeshave/github-codemode-mcp",
