@@ -29,7 +29,7 @@
     <text x="530" y="211" font-size="12.5" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Code Mode 11 calls vs Official 29 calls</text>
     <rect x="515" y="230" width="410" height="58" rx="6" fill="#ddf4ff" stroke="#54aeff"/>
     <text x="530" y="248" font-size="11.5" fill="#0969da" font-weight="600">Operations Exposed (dotcom)</text>
-    <text x="530" y="265" font-size="12" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Code Mode: 1,296 REST + GraphQL (2 tools)</text>
+    <text x="530" y="265" font-size="12" fill="#1f2328" font-family="ui-monospace,SFMono-Regular,Menlo,monospace">Code Mode: 1,272 ops across 838 paths (2 tools)</text>
     <text x="530" y="281" font-size="11" fill="#57606a">Official lacks direct tool for: W09, W10, W11</text>
   </g>
 </svg>

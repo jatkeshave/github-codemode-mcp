@@ -409,6 +409,8 @@ Measured live against a private fixture repository comparing **`@jatkeshave/gith
 | Part 1 (`P01`–`P18`) pure I/O      |                     **2,462 tok** (593 ms med) |                      6,448 tok (**488 ms** med) |                                   — |
 | Part 2 (`W01`–`W14`, 11 supported) | **11 calls / 595 ms med / 17,883 modeled tok** | 29 calls / 1,392 ms med / 1,091,100 modeled tok |                                   — |
 
+> **Single-call latency trade-off:** On isolated single reads (`P01`–`P18`), the Node.js `--permission` sandbox spawn adds **+105 ms** median latency (`593 ms` vs `488 ms`) while cutting pure tool I/O tokens by **61.8%**.
+
 ![Upfront MCP Schema Context Comparison](./docs/assets/benchmark-upfront-context.svg)
 
 ---
