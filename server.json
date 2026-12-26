@@ -13,7 +13,7 @@
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
-      "identifier": "github-codemode-mcp",
+      "identifier": "@jatkeshave/github-codemode-mcp",
       "version": "0.1.0",
       "runtimeHint": "npx",
       "transport": {

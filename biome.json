@@ -6,7 +6,16 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!specs", "!dist", "!node_modules", "!coverage", "!.agents"]
+    "includes": [
+      "**",
+      "!CHANGELOG.md",
+      "!specs",
+      "!dist",
+      "!node_modules",
+      "!coverage",
+      "!.agents",
+      "!.local-qa"
+    ]
   },
   "formatter": {
     "enabled": true,

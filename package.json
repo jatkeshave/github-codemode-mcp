@@ -1,5 +1,5 @@
 {
-  "name": "github-codemode-mcp",
+  "name": "@jatkeshave/github-codemode-mcp",
   "version": "0.1.0",
   "description": "Complete GitHub REST OpenAPI 3 & GraphQL passthrough MCP server powered by Cloudflare Code Mode",
   "type": "module",
@@ -32,6 +32,9 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22.0.0"
   },
@@ -51,6 +54,7 @@
     "dev": "tsx src/cli.ts",
     "doctor": "tsx src/cli.ts --doctor",
     "lint": "biome check .",
+    "lint:ste": "python3 scripts/ste-lint.py AGENTS.md",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",
