@@ -337,21 +337,42 @@ cp .env.example .env
 pnpm run doctor
 ```
 
-> **Secret Hygiene:** `.env`, `.env.*` (except `.env.example`), `.dev.vars`, and `.npmrc` are ignored by `.gitignore`, rejected by `.husky/pre-commit`, and excluded from published npm packages via `package.json#files`. Never commit `.env`.
+> **Secret Hygiene:** `.env`, `.env.*` (except `.env.example`), `.dev.vars`, `.npmrc`, `.secrets`, and `.act-secrets` are ignored by `.gitignore`, rejected by `.husky/pre-commit` and `pnpm run check:secrets`, and excluded from published npm packages via `package.json#files`. Never commit `.env`.
 
 ### Scripts
 
 ```bash
-pnpm run lint          # Biome check
-pnpm run typecheck     # Strict TypeScript (node + worker configs)
-pnpm test              # Vitest unit + MCP InMemoryTransport integration suite
-pnpm run build         # Vite 8 Rolldown multi-entry build + dts + specs copy
-pnpm run sync:spec     # Sync latest dotcom, ghec, and newest ghes OAS3 specs into specs/
-pnpm run test:pack     # Pack .tgz, assert no .env inside, smoke-test npx & pnx
-pnpm run validate:mcp  # Validate server.json against Official MCP Registry
+pnpm run lint                       # Biome check
+pnpm run typecheck                  # Strict TypeScript (node + worker configs)
+pnpm test                           # Vitest unit + MCP InMemoryTransport integration suite
+pnpm run build                      # Vite 8 Rolldown multi-entry build + dts + specs copy
+pnpm run sync:spec                  # Sync latest dotcom, ghec, and newest ghes OAS3 specs into specs/
+pnpm run test:pack -- --skip-build  # Pack .tgz, assert no .env inside, smoke-test npx & pnx
+pnpm run validate:mcp               # Validate server.json against Official MCP Registry
+pnpm run check:worker               # Wrangler dry-run bundle check (.cache/worker-dist)
+pnpm run check:secrets              # Check tracked files for forbidden secrets (zero deps)
+```
+
+### Docker (GHCR)
+
+Automated releases push multi-arch (`linux/amd64`, `linux/arm64`) images to `ghcr.io/jatkeshave/github-codemode-mcp` with build provenance attestations (`X.Y.Z`, `X.Y`, and `latest`). The `Dockerfile` pins `node:22-slim` and `ghcr.io/pnpm/pnpm:12` by digest (no Corepack), keeps `/app` read-only (`root:root`), and runs as non-root `USER node`:
+
+```bash
+docker run -i --rm \
+  -e GITHUB_TOKEN="github_pat_your_token" \
+  ghcr.io/jatkeshave/github-codemode-mcp:latest
 ```
 
 ### Releasing & Publishing
+
+Releases are automated via `.github/workflows/release.yml` (**Release Please v5.0.4** + keyless OIDC inside `environment: release`). Merging Conventional Commits to `main` opens a release PR updating `package.json`, `CHANGELOG.md`, and `server.json`. Merging that PR tags `vX.Y.Z` and runs two parallel publishing jobs:
+
+- **`publish-npm-mcp`**: Publishes `@jatkeshave/github-codemode-mcp` to npm via Trusted Publishing (`--provenance`, Node 24) and publishes `server.json` to the Official MCP Registry via `github-oidc` (with 6×15 s retries).
+- **`publish-docker`**: Pushes the multi-arch image to `ghcr.io/jatkeshave/github-codemode-mcp` and attaches signed provenance via `actions/attest-build-provenance`.
+
+See [docs/CI_CD.md](./docs/CI_CD.md) for the workflow diagram, `workflow_dispatch` tag recovery, local `act` testing, and troubleshooting.
+
+**Manual emergency commands** (use only if automated publishing is unavailable):
 
 ```bash
 pnpm run publish:npm         # Build with Vite 8 and publish package to npm (--access public)
@@ -361,7 +382,7 @@ pnpm run release             # Run full quality gate, test:pack, validate:mcp, n
 pnpm run wiki:push           # Mirror wiki/*.md to the GitHub Wiki repository
 ```
 
-> **Note:** Authenticate with npm (browser WebAuthn/2FA) and run `pnpm run login:mcp github` before `pnpm run publish:mcp` or `pnpm run release`. Before running `pnpm run wiki:push` for the first time, initialize the Wiki once at `https://github.com/jatkeshave/github-codemode-mcp/wiki` (**Create the first page** -> save).
+> **Note:** Manual publishing requires npm WebAuthn/2FA login and `pnpm run login:mcp github`. Before running `pnpm run wiki:push` or `sync-wiki.yml` for the first time, initialize the Wiki once at `https://github.com/jatkeshave/github-codemode-mcp/wiki` (**Create the first page** -> save).
 
 ---
 

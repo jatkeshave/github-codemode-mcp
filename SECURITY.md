@@ -45,4 +45,14 @@ We aim to acknowledge reports within 48 hours and provide a fix or mitigation ti
 5. **Read-Only Guard (`--read-only` / `GITHUB_READ_ONLY=true`)**:
    - Mutating methods (`POST`, `PUT`, `PATCH`, `DELETE`) are blocked, except `POST /markdown`, `POST /markdown/raw`, and `POST /graphql` documents that contain only queries. GraphQL `mutation` and `subscription` operations are blocked, including ones hidden after comments or inside string tricks.
 6. **Secret File & Package Hygiene**:
-   - `.env`, `.env.*` (except `.env.example`), and `.dev.vars` are ignored by `.gitignore`, rejected by `.husky/pre-commit`, and excluded from npm via the `package.json#files` allowlist.
+   - `.env`, `.env.*` (except `.env.example`), `.dev.vars`, `.npmrc`, `.secrets`, and `.act-secrets` are ignored by `.gitignore`, rejected by `.husky/pre-commit` and `scripts/check-secrets.ts`, and excluded from npm via the `package.json#files` allowlist.
+
+## CI/CD Supply-Chain & Provenance
+
+All five GitHub Actions workflows enforce least-privilege automation and verifiable release artifacts. See [docs/CI_CD.md](./docs/CI_CD.md) for full details.
+
+- **Pinned Workflows**: Every action pins to a full 40-character commit SHA (`# vX.Y.Z`) on Node 24-compatible runtimes (including `release-please-action` v5.0.4). Top-level `permissions: {}` denies ambient access, every checkout sets `persist-credentials: false`, every job defines `timeout-minutes`, no `${{ }}` appears inside `run:` blocks, and `actionlint v1.7.12` validates workflow YAML on changes.
+- **Keyless OIDC Publishing**: `release-please` is isolated from `id-token: write`. Both `publish-npm-mcp` and `publish-docker` run inside `environment: release`. npm releases publish via Trusted Publishing with `--provenance` (no pnpm cache, no long-lived npm tokens). Official MCP Registry publishing uses `github-oidc`, and `scripts/mcp-registry.ts` fails closed on unpinned checksums and verifies `.sha256` sidecars on every run.
+- **GHCR Build Provenance**: Multi-arch (`linux/amd64`, `linux/arm64`) images built from digest-pinned `node:22-slim` and `ghcr.io/pnpm/pnpm:12` (read-only `root:root` `/app`, `USER node`) publish to `ghcr.io/jatkeshave/github-codemode-mcp` with signed attestations from `actions/attest-build-provenance`.
+- **Static Analysis & Dependency Controls**: `security.yml` runs CodeQL v4.39.7 (`javascript-typescript`), `pnpm audit --audit-level=high`, and `node scripts/check-secrets.ts`. Dependabot enforces a 7-day `cooldown` on `npm` and `github-actions` updates.
+- **Credential Isolation in Sync Jobs**: `sync-wiki.yml` executes `node scripts/push-wiki.ts` on Node 24 without `pnpm install`, passing `GITHUB_TOKEN` only via `GIT_CONFIG_*` `extraheader` for `https://github.com`. `sync-spec.ts` sends `Authorization` only to `api.github.com`, never to `raw.githubusercontent.com`.

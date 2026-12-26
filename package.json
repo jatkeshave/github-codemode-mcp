@@ -6,6 +6,7 @@
   "mcpName": "io.github.jatkeshave/github-codemode-mcp",
   "license": "MIT",
   "author": "jatkeshave",
+  "packageManager": "pnpm@12.31.0",
   "homepage": "https://github.com/jatkeshave/github-codemode-mcp#readme",
   "bugs": {
     "url": "https://github.com/jatkeshave/github-codemode-mcp/issues"
@@ -55,6 +56,8 @@
     "doctor": "tsx src/cli.ts --doctor",
     "lint": "biome check .",
     "lint:ste": "python3 scripts/ste-lint.py AGENTS.md",
+    "check:secrets": "node scripts/check-secrets.ts",
+    "check:worker": "wrangler deploy --dry-run --outdir=.cache/worker-dist",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.worker.json --noEmit",

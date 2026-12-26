@@ -2,18 +2,53 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const REPO_SLUG = "jatkeshave/github-codemode-mcp";
-const DEFAULT_WIKI_URL = `https://github.com/${REPO_SLUG}.wiki.git`;
+const GITHUB_ORIGIN = "https://github.com";
+const DEFAULT_WIKI_URL = `${GITHUB_ORIGIN}/${REPO_SLUG}.wiki.git`;
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const WIKI_SOURCE_DIR = resolve(REPO_ROOT, "wiki");
 
-function runGit(args: string[], cwd: string): { ok: boolean; stdout: string; stderr: string } {
+/**
+ * Build scoped Git HTTP auth environment variables without embedding secrets in URLs or argv.
+ */
+export function buildGitAuthEnv(rawUrl: string, token: string | undefined): Record<string, string> {
+  const trimmedToken = token?.trim();
+  if (!trimmedToken) {
+    return {};
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return {};
+  }
+
+  if (parsed.origin !== GITHUB_ORIGIN) {
+    return {};
+  }
+
+  const credentials = Buffer.from(`x-access-token:${trimmedToken}`, "utf8").toString("base64");
+  return {
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: `http.${GITHUB_ORIGIN}/.extraheader`,
+    GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${credentials}`,
+  };
+}
+
+function runGit(
+  args: string[],
+  cwd: string,
+  extraEnv: Record<string, string> = {},
+): { ok: boolean; stdout: string; stderr: string } {
   const result = spawnSync("git", args, {
     cwd,
     encoding: "utf8",
     env: {
       ...process.env,
+      ...extraEnv,
       GIT_TERMINAL_PROMPT: "0",
     },
   });
@@ -22,20 +57,6 @@ function runGit(args: string[], cwd: string): { ok: boolean; stdout: string; std
     stdout: result.stdout ?? "",
     stderr: result.stderr ?? "",
   };
-}
-
-function buildAuthenticatedWikiUrl(): string {
-  const rawUrl = process.env.WIKI_REPO_URL ?? DEFAULT_WIKI_URL;
-  const token = process.env.GITHUB_TOKEN;
-  if (!token || !rawUrl.startsWith("https://")) {
-    return rawUrl;
-  }
-  const parsed = new URL(rawUrl);
-  if (!parsed.username) {
-    parsed.username = "x-access-token";
-    parsed.password = token;
-  }
-  return parsed.toString();
 }
 
 function listMarkdownFiles(dir: string): string[] {
@@ -94,7 +115,7 @@ function printWikiInitializationGuide(stderr: string): void {
   console.error("  3. Re-run: pnpm run wiki:push");
 }
 
-function commitAndPush(cloneDir: string): void {
+function commitAndPush(cloneDir: string, authEnv: Record<string, string>): void {
   ensureGitIdentity(cloneDir);
   const add = runGit(["add", "-A"], cloneDir);
   if (!add.ok) {
@@ -106,7 +127,7 @@ function commitAndPush(cloneDir: string): void {
     throw new Error(`git commit failed: ${commit.stderr}`);
   }
 
-  const push = runGit(["push", "origin", "HEAD"], cloneDir);
+  const push = runGit(["push", "origin", "HEAD"], cloneDir, authEnv);
   if (!push.ok) {
     throw new Error(`git push failed: ${push.stderr}`);
   }
@@ -114,12 +135,13 @@ function commitAndPush(cloneDir: string): void {
 
 function main(): void {
   const dryRun = process.argv.includes("--dry-run");
-  const wikiUrl = buildAuthenticatedWikiUrl();
+  const wikiUrl = process.env.WIKI_REPO_URL ?? DEFAULT_WIKI_URL;
+  const authEnv = buildGitAuthEnv(wikiUrl, process.env.GITHUB_TOKEN);
   const tempRoot = mkdtempSync(join(tmpdir(), "github-codemode-wiki-"));
   const cloneDir = join(tempRoot, "wiki");
 
   try {
-    const clone = runGit(["clone", "--depth", "1", wikiUrl, cloneDir], tempRoot);
+    const clone = runGit(["clone", "--depth", "1", wikiUrl, cloneDir], tempRoot, authEnv);
     if (!clone.ok) {
       printWikiInitializationGuide(clone.stderr);
       process.exitCode = 1;
@@ -143,11 +165,13 @@ function main(): void {
       return;
     }
 
-    commitAndPush(cloneDir);
+    commitAndPush(cloneDir, authEnv);
     console.log(`Synced ${syncedFiles.length} wiki page(s) to GitHub Wiki.`);
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });
   }
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main();
+}

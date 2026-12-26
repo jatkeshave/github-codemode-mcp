@@ -16,12 +16,14 @@ Never use `npm` or `yarn` in this repository. All workspace settings and depende
 Run the full quality gate locally before opening a PR:
 
 ```bash
-pnpm run lint          # Biome lint + format check
-pnpm run typecheck     # Strict TypeScript check (node + worker configs)
-pnpm test              # Vitest unit + MCP integration suite
-pnpm run build         # Vite 8 multi-entry build + .d.ts + specs copy
-pnpm run test:pack     # Tarball check (no .env) + npx/pnx smoke test
-pnpm run validate:mcp  # Official MCP Registry server.json validation
+pnpm run lint                       # Biome lint + format check
+pnpm run typecheck                  # Strict TypeScript check (node + worker configs)
+pnpm test                           # Vitest unit + MCP integration suite
+pnpm run build                      # Vite 8 multi-entry build + .d.ts + specs copy
+pnpm run test:pack -- --skip-build  # Tarball check (no .env) + npx/pnx smoke test
+pnpm run validate:mcp               # Official MCP Registry server.json validation
+pnpm run check:worker               # Wrangler dry-run bundle check (.cache/worker-dist)
+pnpm run check:secrets              # Zero-dep secret-file check (node scripts/check-secrets.ts)
 ```
 
 When editing `AGENTS.md` or other rule files, keep all prose compliant with Strict ASD-STE100 and check every file with `python3 scripts/ste-lint.py` (or `pnpm run lint:ste`; CI also runs `scripts/ste-lint.py --selftest` and checks `AGENTS.md`).
@@ -30,21 +32,25 @@ When editing `AGENTS.md` or other rule files, keep all prose compliant with Stri
 
 Husky v9 enforces:
 
-- **`.husky/pre-commit`**: Blocks staged `.env` / `.env.*` (except `.env.example`) / `.dev.vars` / `.npmrc`, then runs `lint-staged` (Biome) and `pnpm run typecheck`.
+- **`.husky/pre-commit`**: Blocks staged `.env` / `.env.*` (except `.env.example`) / `.dev.vars` / `.npmrc` / `.secrets` / `.act-secrets`, then runs `lint-staged` (Biome) and `pnpm run typecheck`.
 - **`.husky/commit-msg`**: Enforces Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `ci:`, `refactor:`, `test:`) via `commitlint`.
 - **`.husky/pre-push`**: Runs `pnpm test`.
 
 ## Automated CI/CD Workflows
 
-Five GitHub Actions workflows keep releases, OpenAPI specs, wiki pages, and security automated:
+Five SHA-pinned GitHub Actions workflows (`permissions: {}` top-level, `persist-credentials: false`, explicit timeouts, zero `${{ }}` in `run:` blocks) manage validation, releases, specs, wiki mirroring, and security. See [docs/CI_CD.md](https://github.com/jatkeshave/github-codemode-mcp/blob/main/docs/CI_CD.md) for the architecture diagram, release recovery runbook, local `act` guide, and troubleshooting table.
 
-| Workflow               | Trigger                                        | Purpose                                                                                                                                                |
-| ---------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ci.yml`               | Push / PR to `main`                            | Runs `scripts/ste-lint.py` (`--selftest` + `AGENTS.md`), secret-tracking checks, full quality gate, and `test:pack` across Node 22/24 OS matrix        |
-| `release.yml`          | Push to `main` / manual `workflow_dispatch`    | Runs Release Please (`package.json` + `server.json`), publishes `@jatkeshave/github-codemode-mcp` via OIDC `--provenance`, and publishes `server.json` |
-| `sync-wiki.yml`        | Changes to `wiki/**` or `scripts/push-wiki.ts` | Mirrors `wiki/*.md` to `jatkeshave/github-codemode-mcp.wiki.git` via `pnpm run wiki:push`                                                              |
-| `sync-github-spec.yml` | Weekly (Monday 06:00 UTC) & manual dispatch    | Runs `pnpm run sync:spec` (`dotcom`, `ghec`, newest `ghes`), validates lint/typecheck/test/build, and opens PR on `chore/sync-github-specs`            |
-| `security.yml`         | Push / PR / Weekly                             | Runs CodeQL v4 (`github/codeql-action/*@v4`, `javascript-typescript`), `pnpm audit --audit-level=high`, and secret-tracking checks                     |
+| Workflow               | Trigger                                                   | Purpose                                                                                                                                                                                                           |
+| ---------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ci.yml`               | Push / PR to `main`, `workflow_dispatch`                  | `changes` classifier -> `quality` (`ste-lint.py`, `check:secrets`, gate, `check:worker`), `workflow-lint` (`actionlint v1.7.12`), `docker-smoke`, 4-leg PR / 6-leg `main` matrix -> **`CI Gate`**                 |
+| `release.yml`          | Push to `main` / manual `workflow_dispatch` (`tag`)       | Release Please v5.0.4 (`package.json` + `server.json`) -> parallel `publish-npm-mcp` (Node 24 OIDC `--provenance` + MCP Registry) and `publish-docker` (multi-arch GHCR + attestations) in `environment: release` |
+| `sync-wiki.yml`        | `wiki/**` or `scripts/push-wiki.ts`, `workflow_dispatch`  | Mirrors `wiki/*.md` via native Node 24 (`node scripts/push-wiki.ts`, no `pnpm install`) using `GIT_CONFIG_*` `extraheader` auth                                                                                   |
+| `sync-github-spec.yml` | Weekly (Monday 06:00 UTC) & `workflow_dispatch`           | Runs `scripts/sync-spec.ts` (auth scoped to `api.github.com`), validates lint/typecheck/test/build/`test:pack -- --skip-build`/`validate:mcp`, opens PR on `chore/sync-github-specs`                              |
+| `security.yml`         | Push / PR (ignores docs/wiki/md/`LICENSE`), Mon 04:00 UTC | Runs CodeQL v4.39.7 (`javascript-typescript`), `pnpm audit --audit-level=high`, and `node scripts/check-secrets.ts`                                                                                               |
+
+## Dependabot Policy
+
+`.github/dependabot.yml` applies a 7-day `cooldown` to `npm` and `github-actions`, groups minor/patch npm updates (`production-minor-patch`, `development-minor-patch`), combines action updates into one `github-actions` PR, ignores `@types/node` major bumps while `engines.node` supports Node 22 LTS, and caps open PRs at `npm: 5`, `github-actions: 2`, and `docker: 2`.
 
 ## Pushing the GitHub Wiki Manually
 

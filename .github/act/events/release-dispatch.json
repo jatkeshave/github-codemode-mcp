@@ -1,0 +1,11 @@
+{
+  "inputs": {
+    "tag": "v0.1.0"
+  },
+  "ref": "refs/heads/main",
+  "repository": {
+    "name": "github-codemode-mcp",
+    "full_name": "jatkeshave/github-codemode-mcp",
+    "default_branch": "main"
+  }
+}

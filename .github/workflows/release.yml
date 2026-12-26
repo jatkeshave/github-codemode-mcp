@@ -10,103 +10,130 @@ on:
         required: false
         type: string
 
-permissions:
-  contents: write
-  pull-requests: write
-  id-token: write
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release-please:
-    name: Release Please & Keyless OIDC Publish
+    name: Release Please
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      should_publish: ${{ steps.publish.outputs.should_publish }}
+      tag_name: ${{ steps.publish.outputs.tag_name }}
     steps:
       - name: Run Release Please
         id: release
         if: github.event_name != 'workflow_dispatch' || inputs.tag == ''
-        uses: googleapis/release-please-action@v4
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
       - name: Resolve publish target
         id: publish
+        shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_TAG: ${{ inputs.tag }}
           RELEASE_CREATED: ${{ steps.release.outputs.release_created }}
           RELEASE_TAG: ${{ steps.release.outputs.tag_name }}
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
-            if ! echo "$INPUT_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-              echo "ERROR: Invalid tag input '$INPUT_TAG'. Expected format vX.Y.Z." >&2
+          set -euo pipefail
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ] && [ -n "${INPUT_TAG}" ]; then
+            if [[ ! "${INPUT_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "ERROR: Invalid tag input '${INPUT_TAG}'. Expected format vX.Y.Z." >&2
               exit 1
             fi
-            echo "should_publish=true" >> "$GITHUB_OUTPUT"
-            echo "tag_name=$INPUT_TAG" >> "$GITHUB_OUTPUT"
-          elif [ "$RELEASE_CREATED" = "true" ]; then
-            if ! echo "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
-              echo "ERROR: Invalid release tag '$RELEASE_TAG'. Expected format vX.Y.Z." >&2
+            {
+              echo "should_publish=true"
+              echo "tag_name=${INPUT_TAG}"
+            } >> "${GITHUB_OUTPUT}"
+          elif [ "${RELEASE_CREATED}" = "true" ]; then
+            if [[ ! "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "ERROR: Invalid release tag '${RELEASE_TAG}'. Expected format vX.Y.Z." >&2
               exit 1
             fi
-            echo "should_publish=true" >> "$GITHUB_OUTPUT"
-            echo "tag_name=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+            {
+              echo "should_publish=true"
+              echo "tag_name=${RELEASE_TAG}"
+            } >> "${GITHUB_OUTPUT}"
           else
-            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            echo "should_publish=false" >> "${GITHUB_OUTPUT}"
           fi
 
+  publish-npm-mcp:
+    name: Publish npm & MCP Registry
+    needs: release-please
+    if: needs.release-please.outputs.should_publish == 'true'
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
       - name: Checkout release tag
-        if: steps.publish.outputs.should_publish == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ steps.publish.outputs.tag_name }}
+          ref: refs/tags/${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
 
       - name: Setup pnpm
-        if: steps.publish.outputs.should_publish == 'true'
-        uses: pnpm/action-setup@v6
-        with:
-          version: 12
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js for OIDC Trusted Publishing
-        if: steps.publish.outputs.should_publish == 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
-          cache: "pnpm"
 
       - name: Install dependencies
-        if: steps.publish.outputs.should_publish == 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Verify full release gate
-        if: steps.publish.outputs.should_publish == 'true'
-        run: pnpm run lint && pnpm run typecheck && pnpm test && pnpm run build && pnpm run test:pack && pnpm run validate:mcp
+        run: |
+          pnpm run lint
+          pnpm run typecheck
+          pnpm test
+          pnpm run build
+          pnpm run test:pack -- --skip-build
+          pnpm run validate:mcp
+          pnpm run check:worker
 
       - name: Publish package to npm with provenance
-        if: steps.publish.outputs.should_publish == 'true'
+        id: npm-publish
+        shell: bash
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_TAG: ${{ inputs.tag }}
-          TAG_NAME: ${{ steps.publish.outputs.tag_name }}
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
         run: |
-          VERSION="${TAG_NAME#v}"
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_TAG" ]; then
-            if npm view "@jatkeshave/github-codemode-mcp@${VERSION}" version >/dev/null 2>&1; then
-              echo "@jatkeshave/github-codemode-mcp@${VERSION} is already live on npm; skipping npm publish."
-              exit 0
-            fi
+          set -euo pipefail
+          version="${TAG_NAME#v}"
+          if pnpm view "@jatkeshave/github-codemode-mcp@${version}" version >/dev/null 2>&1; then
+            echo "@jatkeshave/github-codemode-mcp@${version} is already live on npm; skipping npm publish."
+            echo "status=skipped (already published)" >> "${GITHUB_OUTPUT}"
+            exit 0
           fi
           pnpm publish --access public --provenance --no-git-checks
+          echo "status=published" >> "${GITHUB_OUTPUT}"
 
       - name: Authenticate with Official MCP Registry (GitHub OIDC)
-        if: steps.publish.outputs.should_publish == 'true'
         run: pnpm exec tsx scripts/mcp-registry.ts login github-oidc
 
       - name: Publish server.json to Official MCP Registry
-        if: steps.publish.outputs.should_publish == 'true'
+        id: mcp-publish
+        shell: bash
         run: |
+          set -euo pipefail
           for attempt in 1 2 3 4 5 6; do
             echo "Publishing server.json to Official MCP Registry (attempt ${attempt}/6)..."
             if pnpm exec tsx scripts/mcp-registry.ts publish server.json; then
+              echo "status=published (attempt ${attempt}/6)" >> "${GITHUB_OUTPUT}"
               exit 0
             fi
             if [ "${attempt}" -lt 6 ]; then
@@ -116,3 +143,81 @@ jobs:
           done
           echo "ERROR: Failed to publish server.json to Official MCP Registry after 6 attempts." >&2
           exit 1
+
+      - name: Write release summary
+        shell: bash
+        env:
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          NPM_STATUS: ${{ steps.npm-publish.outputs.status }}
+          MCP_STATUS: ${{ steps.mcp-publish.outputs.status }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Publish Summary (${TAG_NAME})"
+            echo ""
+            echo "| Target | Status |"
+            echo "| --- | --- |"
+            echo "| npm (\`@jatkeshave/github-codemode-mcp@${TAG_NAME#v}\`) | ${NPM_STATUS} |"
+            echo "| Official MCP Registry (\`server.json\`) | ${MCP_STATUS} |"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+  publish-docker:
+    name: Publish GHCR Multi-Arch Image
+    needs: release-please
+    if: needs.release-please.outputs.should_publish == 'true'
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      attestations: write
+      id-token: write
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.release-please.outputs.tag_name }}
+          persist-credentials: false
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/jatkeshave/github-codemode-mcp
+          tags: |
+            type=semver,pattern={{version}},value=${{ needs.release-please.outputs.tag_name }}
+            type=semver,pattern={{major}}.{{minor}},value=${{ needs.release-please.outputs.tag_name }}
+            type=raw,value=latest
+
+      - name: Build and push multi-arch image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Attest image build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-name: ghcr.io/jatkeshave/github-codemode-mcp
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
