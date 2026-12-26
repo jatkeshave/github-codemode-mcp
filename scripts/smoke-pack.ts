@@ -113,14 +113,18 @@ function resolveRunners(tarballPath: string): RunnerCommand[] {
   ];
 }
 
-function buildAndPackTarball(packDir: string): string {
+function buildAndPackTarball(packDir: string, skipBuild = false): string {
   const pnpmCmd = getPnpmCommand();
-  console.error("Building package before packing...");
-  execFileSync(pnpmCmd, ["run", "build"], {
-    cwd: REPO_ROOT,
-    stdio: "inherit",
-    shell: process.platform === "win32",
-  });
+  if (skipBuild) {
+    console.error("Skipping build (--skip-build); using existing dist/ output...");
+  } else {
+    console.error("Building package before packing...");
+    execFileSync(pnpmCmd, ["run", "build"], {
+      cwd: REPO_ROOT,
+      stdio: "inherit",
+      shell: process.platform === "win32",
+    });
+  }
 
   console.error(`Packing tarball into ${packDir}...`);
   const packOutput = execFileSync(pnpmCmd, ["pack", "--pack-destination", packDir], {
@@ -432,7 +436,8 @@ async function main(): Promise<void> {
   mkdirSync(npmCacheDir, { recursive: true });
 
   try {
-    const tarballPath = buildAndPackTarball(packDir);
+    const skipBuild = process.argv.includes("--skip-build");
+    const tarballPath = buildAndPackTarball(packDir, skipBuild);
     verifyTarballContents(tarballPath);
 
     const zeroEnv = createZeroGitHubEnv(npmCacheDir);

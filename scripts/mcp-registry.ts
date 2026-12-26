@@ -1,9 +1,18 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, createWriteStream, existsSync, mkdirSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, resolve } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { pathToFileURL } from "node:url";
 
 const PINNED_VERSION = process.env.MCP_PUBLISHER_VERSION ?? "v1.8.26";
 const REPO_ROOT = resolve(import.meta.dirname, "..");
@@ -23,6 +32,46 @@ const CHECKSUMS_V1_8_26: Readonly<Record<string, string>> = {
   "mcp-publisher_windows_arm64.tar.gz":
     "921d1f3f677fafab66a68f906457f86274e99938da4832ceaf91701d975379e6",
 };
+
+const CHECKSUMS_BY_VERSION: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  "v1.8.26": CHECKSUMS_V1_8_26,
+};
+
+function normalizeVersionTag(version: string): string {
+  if (version === "latest") {
+    return "latest";
+  }
+  return version.startsWith("v") ? version : `v${version}`;
+}
+
+/**
+ * Resolve the pinned SHA-256 digest for a `mcp-publisher` archive.
+ * Throws when no checksum is pinned unless `allowUnverified` is true.
+ */
+export function resolveExpectedArchiveSha256(
+  version: string,
+  archiveName: string,
+  allowUnverified = false,
+): string | null {
+  const tag = normalizeVersionTag(version);
+  const versionChecksums = Object.hasOwn(CHECKSUMS_BY_VERSION, tag)
+    ? CHECKSUMS_BY_VERSION[tag]
+    : undefined;
+  const pinnedSha =
+    versionChecksums && Object.hasOwn(versionChecksums, archiveName)
+      ? versionChecksums[archiveName]
+      : undefined;
+
+  if (pinnedSha) {
+    return pinnedSha;
+  }
+  if (allowUnverified) {
+    return null;
+  }
+  throw new Error(
+    `No pinned SHA-256 checksum for mcp-publisher ${tag} (${archiveName}). Refusing unverified download; set MCP_PUBLISHER_ALLOW_UNVERIFIED=1 to override.`,
+  );
+}
 
 interface TargetPlatform {
   os: "linux" | "darwin" | "windows";
@@ -55,10 +104,10 @@ function resolveTargetPlatform(): TargetPlatform {
 }
 
 function resolveDownloadUrl(archiveName: string): string {
-  if (PINNED_VERSION === "latest") {
+  const tag = normalizeVersionTag(PINNED_VERSION);
+  if (tag === "latest") {
     return `https://github.com/modelcontextprotocol/registry/releases/latest/download/${archiveName}`;
   }
-  const tag = PINNED_VERSION.startsWith("v") ? PINNED_VERSION : `v${PINNED_VERSION}`;
   return `https://github.com/modelcontextprotocol/registry/releases/download/${tag}/${archiveName}`;
 }
 
@@ -68,19 +117,61 @@ async function computeFileSha256(filePath: string): Promise<string> {
   return createHash("sha256").update(contents).digest("hex");
 }
 
+function buildSidecarContent(binarySha256: string, sourceRef: string): string {
+  return `${binarySha256}  ${sourceRef}\n`;
+}
+
+async function verifyCachedBinary(
+  binaryPath: string,
+  sidecarPath: string,
+  expectedRef: string,
+): Promise<boolean> {
+  if (!existsSync(binaryPath) || !existsSync(sidecarPath)) {
+    return false;
+  }
+  const sidecarRaw = readFileSync(sidecarPath, "utf8").trim();
+  const [recordedSha, recordedRef] = sidecarRaw.split(/\s+/);
+  if (!recordedSha || !recordedRef) {
+    return false;
+  }
+  if (recordedRef !== expectedRef) {
+    console.error(
+      `Cached mcp-publisher version mismatch (${recordedRef} != ${expectedRef}); refreshing.`,
+    );
+    return false;
+  }
+  const actualSha = await computeFileSha256(binaryPath);
+  if (actualSha !== recordedSha) {
+    throw new Error(
+      `Cached binary SHA-256 mismatch at ${binaryPath}: expected ${recordedSha}, got ${actualSha}`,
+    );
+  }
+  return true;
+}
+
 async function ensureMcpPublisherBinary(): Promise<string> {
   const target = resolveTargetPlatform();
   const binaryPath = resolve(BIN_DIR, target.binaryName);
-  if (existsSync(binaryPath)) {
+  const sidecarPath = `${binaryPath}.sha256`;
+  const archiveName = `mcp-publisher_${target.os}_${target.arch}.tar.gz`;
+  const tag = normalizeVersionTag(PINNED_VERSION);
+  const allowUnverified = process.env.MCP_PUBLISHER_ALLOW_UNVERIFIED === "1";
+  const expectedArchiveSha = resolveExpectedArchiveSha256(
+    PINNED_VERSION,
+    archiveName,
+    allowUnverified,
+  );
+  const sourceRef = `${tag}:${expectedArchiveSha ?? "unverified"}`;
+
+  if (await verifyCachedBinary(binaryPath, sidecarPath, sourceRef)) {
     return binaryPath;
   }
 
   mkdirSync(BIN_DIR, { recursive: true });
-  const archiveName = `mcp-publisher_${target.os}_${target.arch}.tar.gz`;
   const archivePath = resolve(BIN_DIR, archiveName);
   const url = resolveDownloadUrl(archiveName);
 
-  console.error(`Downloading ${archiveName} (${PINNED_VERSION}) from ${url}...`);
+  console.error(`Downloading ${archiveName} (${tag}) from ${url}...`);
   const response = await fetch(url);
   if (!response.ok || !response.body) {
     throw new Error(`Failed to download mcp-publisher (${response.status} ${response.statusText})`);
@@ -92,14 +183,17 @@ async function ensureMcpPublisherBinary(): Promise<string> {
   );
 
   try {
-    const expectedSha = PINNED_VERSION === "v1.8.26" ? CHECKSUMS_V1_8_26[archiveName] : undefined;
-    if (expectedSha) {
+    if (expectedArchiveSha !== null) {
       const actualSha = await computeFileSha256(archivePath);
-      if (actualSha !== expectedSha) {
+      if (actualSha !== expectedArchiveSha) {
         throw new Error(
-          `SHA-256 mismatch for ${archiveName}: expected ${expectedSha}, got ${actualSha}`,
+          `SHA-256 mismatch for ${archiveName}: expected ${expectedArchiveSha}, got ${actualSha}`,
         );
       }
+    } else {
+      console.error(
+        `WARNING: Skipping SHA-256 verification for ${tag}/${archiveName} (MCP_PUBLISHER_ALLOW_UNVERIFIED=1).`,
+      );
     }
 
     const extract = spawnSync("tar", ["-xzf", archivePath, "-C", dirname(binaryPath)], {
@@ -119,6 +213,9 @@ async function ensureMcpPublisherBinary(): Promise<string> {
   if (target.os !== "windows") {
     chmodSync(binaryPath, 0o755);
   }
+
+  const binarySha = await computeFileSha256(binaryPath);
+  writeFileSync(sidecarPath, buildSidecarContent(binarySha, sourceRef), "utf8");
 
   return binaryPath;
 }
@@ -146,8 +243,10 @@ async function main(): Promise<void> {
   process.exit(result.status ?? 1);
 }
 
-main().catch((error: unknown) => {
-  const message = error instanceof Error ? error.message : String(error);
-  console.error(`mcp-registry error: ${message}`);
-  process.exit(1);
-});
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  main().catch((error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`mcp-registry error: ${message}`);
+    process.exit(1);
+  });
+}

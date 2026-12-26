@@ -39,11 +39,14 @@ interface RepoContentEntry {
   type?: unknown;
 }
 
-function buildGitHubHeaders(accept: string): Record<string, string> {
+export function buildGitHubHeaders(accept: string, includeAuth = false): Record<string, string> {
   const headers: Record<string, string> = {
     accept,
     "user-agent": SYNC_USER_AGENT,
   };
+  if (!includeAuth) {
+    return headers;
+  }
   const token = process.env.GITHUB_TOKEN ?? process.env.GH_TOKEN;
   if (token && token.trim().length > 0) {
     headers.authorization = `Bearer ${token.trim()}`;
@@ -102,7 +105,7 @@ export function selectLatestGhesVersion(entries: readonly RepoContentEntry[]): s
 
 async function fetchLatestGhesVersion(fetchImpl: typeof fetch = fetch): Promise<string> {
   const response = await fetchImpl(CONTENTS_API_URL, {
-    headers: buildGitHubHeaders("application/vnd.github+json"),
+    headers: buildGitHubHeaders("application/vnd.github+json", true),
   });
   if (!response.ok) {
     throw new Error(
@@ -135,7 +138,7 @@ async function fetchSpec(
   fetchImpl: typeof fetch = fetch,
 ): Promise<OpenApiDocument> {
   const response = await fetchImpl(target.url, {
-    headers: buildGitHubHeaders("application/json"),
+    headers: buildGitHubHeaders("application/json", false),
   });
   if (!response.ok) {
     throw new Error(
