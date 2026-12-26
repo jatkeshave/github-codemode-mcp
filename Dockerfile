@@ -18,7 +18,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 RUN pnpm install --prod --frozen-lockfile --ignore-scripts
 
 FROM node:22-slim AS runtime
-LABEL org.opencontainers.image.title="github-codemode-mcp" \
+LABEL org.opencontainers.image.title="@jatkeshave/github-codemode-mcp" \
       org.opencontainers.image.description="Complete GitHub REST OpenAPI 3 & GraphQL passthrough MCP server powered by Cloudflare Code Mode" \
       org.opencontainers.image.source="https://github.com/jatkeshave/github-codemode-mcp" \
       org.opencontainers.image.licenses="MIT" \
