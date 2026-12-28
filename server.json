@@ -3,7 +3,7 @@
   "name": "io.github.jatkeshave/github-codemode-mcp",
   "title": "GitHub Code Mode MCP",
   "description": "Complete GitHub REST OAS3 + GraphQL MCP server via Cloudflare Code Mode, with file upload/download.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://github.com/jatkeshave/github-codemode-mcp",
   "repository": {
     "url": "https://github.com/jatkeshave/github-codemode-mcp",
@@ -14,7 +14,7 @@
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "@jatkeshave/github-codemode-mcp",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
@@ -41,7 +41,11 @@
           "isRequired": false,
           "default": "dotcom",
           "format": "string",
-          "choices": ["dotcom", "ghec", "ghes"]
+          "choices": [
+            "dotcom",
+            "ghec",
+            "ghes"
+          ]
         },
         {
           "name": "GITHUB_API_VERSION",
