@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-26T11:52:03.024Z",
+  "updatedAt": "2026-12-28T15:37:48.461Z",
   "specs": {
     "dotcom": {
       "id": "dotcom",
@@ -7,11 +7,11 @@
       "sourceUrl": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.json",
       "openapi": "3.0.3",
       "version": "1.1.4",
-      "paths": 838,
-      "endpoints": 1272,
-      "schemas": 664,
-      "bytes": 3102275,
-      "sha256": "c4a9b3416e2ba49736f4083d5a39576e8958c08a2a84cd2f971deffcde6140fb"
+      "paths": 846,
+      "endpoints": 1284,
+      "schemas": 669,
+      "bytes": 3136525,
+      "sha256": "91c5170c18b3ce67df0471cab84d9924b9625f369441d400fcf621c4855cc59d"
     },
     "ghec": {
       "id": "ghec",
@@ -19,11 +19,11 @@
       "sourceUrl": "https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/ghec/ghec.json",
       "openapi": "3.0.3",
       "version": "1.1.4",
-      "paths": 1021,
-      "endpoints": 1570,
-      "schemas": 765,
-      "bytes": 3672462,
-      "sha256": "9912747d26f5412ba5df5249aaf06c51a51a69c053a87bc3198b53210ccab70f"
+      "paths": 1030,
+      "endpoints": 1583,
+      "schemas": 770,
+      "bytes": 3711029,
+      "sha256": "2c1a314ad9c44b7e27abd4eee841dc52075edb98006190742d84fdbcdf465d78"
     },
     "ghes": {
       "id": "ghes",
@@ -34,9 +34,9 @@
       "ghesVersion": "3.23",
       "paths": 720,
       "endpoints": 1110,
-      "schemas": 627,
-      "bytes": 2108722,
-      "sha256": "ffcc0a52b01579aebe8159a2796864644bb124e99071a38f73b3dd1bd0672cc0"
+      "schemas": 628,
+      "bytes": 2113113,
+      "sha256": "e868d79e0c00d94204ed90edd49f72c00007882ff20ac3e4e2d0735f8fb968ce"
     }
   }
 }
